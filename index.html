@@ -187,6 +187,23 @@
   .help-content h3:first-child { margin-top: 0 }
   .help-content code { font: 13px var(--mono); color: var(--accent) }
   .help-content .hint { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line) }
+  .vps-body { display: grid; gap: 16px; padding: 20px var(--pad) var(--pad) }
+  .vps-body > * { min-width: 0 }
+  .vps-body details { border-top: 1px solid var(--line) }
+  .vps-body pre { margin: 0 }
+  #vps-list:empty, #vps-status:empty { display: none }
+  .vps-entry { background: var(--field); border: 1px solid var(--line); padding: 14px; border-radius: 10px; overflow-wrap: anywhere }
+  .vps-entry + .vps-entry { margin-top: 10px }
+  .vps-entry h3 { font-size: 15px; color: var(--accent) }
+  .vps-entry dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: baseline; margin: 12px 0 0; font-size: 13px }
+  .vps-entry dt { color: var(--muted) }
+  .vps-entry dd { margin: 0; font-family: var(--mono); white-space: pre-wrap; min-width: 0 }
+  .vps-entry .row { align-items: baseline; flex-wrap: wrap; gap: 4px }
+  .vps-entry .quiet { font-family: -apple-system, system-ui, sans-serif; padding-block: 4px }
+  @media (max-width: 930px) {
+    .action { gap: 10px }
+    .action .local { display: none }
+  }
   ::selection { background: #24564a; color: white }
   @media (min-width: 811px) and (max-height: 840px) {
     .shell { padding-block: 22px }
@@ -236,8 +253,9 @@
     .heading h2 { gap: 8px }
     .heading h2 .icon { width: 19px; height: 19px }
     .brand p { position: absolute; left: 4px; bottom: 0; font-size: 13px }
-    #guide { width: 37px; height: 37px; padding: 0 }
-    #guide span, #reset-form span { display: none }
+    .action { gap: 6px }
+    .action button { width: 37px; height: 37px; padding: 0 }
+    .action button span, #reset-form span { display: none }
     .quiet#reset-form { width: 36px; height: 36px; margin-right: -7px }
     .fields { gap: 16px; padding-top: 18px }
     .field-box input { font-size: 16px }
@@ -295,6 +313,7 @@
   <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
   <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+  <symbol id="servers" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M11 6.5h6M11 17.5h6"/></symbol>
 </svg>
 <div class="shell">
   <header>
@@ -311,6 +330,9 @@
     </div>
     <div class="action">
       <span class="local">Локальный режим</span>
+      <button id="open-vps" class="outline" type="button" aria-label="Мои VPS" title="Мои VPS" aria-haspopup="dialog" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#servers"/></svg><span>Мои VPS</span>
+      </button>
       <button id="guide" class="outline" type="button" aria-label="Инструкция" aria-haspopup="dialog">
         <svg class="icon" aria-hidden="true"><use href="#book"/></svg><span>Инструкция</span>
       </button>
@@ -551,6 +573,44 @@
     <p class="hint" id="qr-note">Код содержит пароль. Показывайте его только тем, кому доверяете доступ.</p>
   </div>
 </dialog>
+<dialog class="panel" id="vps-dialog" aria-labelledby="vps-title">
+  <div class="heading">
+    <h2 id="vps-title"><svg class="icon" aria-hidden="true"><use href="#servers"/></svg>Мои VPS</h2>
+    <button id="close-vps" type="button" class="icon-btn" aria-label="Закрыть список VPS"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+  </div>
+  <div class="vps-body">
+    <p class="hint">Выберите файл из папки проекта. Данные SSH доступны только до закрытия окна и не попадают в конфигурацию Hysteria2.</p>
+    <input id="vps-input" type="file" accept=".json,application/json" autocomplete="off" hidden>
+    <button id="choose-vps" class="outline" type="button">Выбрать vps.json</button>
+    <p id="vps-status" class="hint" role="status"></p>
+    <div id="vps-list"></div>
+    <details>
+      <summary>Формат vps.json <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>
+      <pre>{
+  "servers": [
+    {
+      "name": "Сервер 1",
+      "host": "vps.example.com",
+      "port": 22,
+      "username": "admin",
+      "password": "ваш пароль"
+    }
+  ]
+}</pre>
+    </details>
+    <p class="hint">Пароли в JSON хранятся открытым текстом. Не публикуйте файл и не раздавайте папку проекта через веб-сервер.</p>
+  </div>
+</dialog>
+<template id="vps-entry">
+  <article class="vps-entry">
+    <h3></h3>
+    <dl>
+      <dt>SSH</dt><dd class="vps-address"></dd>
+      <dt>Логин</dt><dd class="vps-user"></dd>
+      <dt>Пароль</dt><dd class="row"><span>••••••••</span><button type="button" class="quiet" aria-pressed="false">Показать</button></dd>
+    </dl>
+  </article>
+</template>
 <dialog class="panel" id="instructions" aria-labelledby="help-title">
   <div class="heading">
     <h2 id="help-title">Инструкция</h2>
@@ -962,7 +1022,74 @@ byId('close-qr').addEventListener('click', () => qrDialog.close());
 const guide = byId('instructions');
 byId('guide').addEventListener('click', () => guide.showModal());
 byId('dismiss').addEventListener('click', () => guide.close());
-for (const dialog of [guide, qrDialog]) {
+// The local viewer only reads an explicitly selected file. Never fetch SSH credentials.
+function parseServers(json) {
+  const servers = JSON.parse(json).servers;
+  if (!Array.isArray(servers)) throw new Error('Invalid server list');
+  return servers.map(({ name, host: address, port = 22, username, password }) => {
+    if (typeof address !== 'string' || !host(address) ||
+        !Number.isInteger(port) || port < 1 || port > 65535 ||
+        typeof username !== 'string' || !username.trim() ||
+        typeof password !== 'string' || !password ||
+        (name !== undefined && typeof name !== 'string')) throw new Error('Invalid server');
+    return { name: name?.trim() || address, address: host(address), port, username, password };
+  });
+}
+
+function serverCard({ name, address, port, username, password }) {
+  const card = byId('vps-entry').content.cloneNode(true);
+  card.querySelector('h3').textContent = name;
+  card.querySelector('.vps-address').textContent = (address.includes(':') ? '[' + address + ']' : address) + ':' + port;
+  card.querySelector('.vps-user').textContent = username;
+  const value = card.querySelector('span');
+  const toggle = card.querySelector('button');
+  toggle.addEventListener('click', () => {
+    const show = toggle.getAttribute('aria-pressed') !== 'true';
+    toggle.setAttribute('aria-pressed', String(show));
+    toggle.textContent = show ? 'Скрыть' : 'Показать';
+    value.textContent = show ? password : '••••••••';
+  });
+  return card;
+}
+
+const vpsDialog = byId('vps-dialog');
+if (location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+  const picker = byId('vps-input');
+  const list = byId('vps-list');
+  const status = byId('vps-status');
+  byId('open-vps').hidden = false;
+  byId('open-vps').addEventListener('click', () => vpsDialog.showModal());
+  byId('close-vps').addEventListener('click', () => vpsDialog.close());
+  byId('choose-vps').addEventListener('click', () => picker.click());
+  picker.addEventListener('change', async () => {
+    const file = picker.files[0];
+    if (!file) return;
+    list.replaceChildren();
+    status.textContent = 'Чтение файла…';
+    try {
+      const contents = await file.text();
+      if (!vpsDialog.open || picker.files[0] !== file) return;
+      const servers = parseServers(contents);
+      list.replaceChildren(...servers.map(serverCard));
+      status.textContent = servers.length ? '' : 'Список пуст. Добавьте серверы по образцу ниже.';
+    } catch {
+      if (vpsDialog.open && picker.files[0] === file) {
+        status.textContent = 'Не удалось прочитать список. Проверьте формат vps.json по образцу ниже.';
+      }
+    } finally {
+      if (picker.files[0] === file) picker.value = '';
+    }
+  });
+  vpsDialog.addEventListener('close', () => {
+    picker.value = '';
+    list.replaceChildren();
+    status.textContent = '';
+    vpsDialog.querySelector('details').open = false;
+  });
+  window.addEventListener('pagehide', () => vpsDialog.close());
+}
+
+for (const dialog of [guide, qrDialog, vpsDialog]) {
   dialog.addEventListener('click', event => {
     if (event.target !== dialog) return;
     const rect = dialog.getBoundingClientRect();
