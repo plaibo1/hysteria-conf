@@ -1,0 +1,1827 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>Hysteria2 Configurator</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%2311161c'/%3E%3Cpath fill='%2359edcb' d='M10 6h8L9 34H1zm21 0h8l-9 28h-8zM15 17h13l-3 6H12z'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0a0d11;
+    --panel: #13171d;
+    --field: #0d1116;
+    --line: #292f37;
+    --muted: #99a4b3;
+    --text: #f0f3f6;
+    --accent: #60eaca;
+    --danger: #ff998d;
+    --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+  }
+  * { box-sizing: border-box }
+  [hidden] { display: none !important }
+  body {
+    min-height: 100vh;
+    margin: 0;
+    background: radial-gradient(ellipse at 68% 0, #12262455, transparent 53%),
+                radial-gradient(ellipse at 10% 12%, #18223740, transparent 44%);
+  }
+  h1, h2, h3, p, pre, fieldset { margin: 0 }
+  h1, h2, h3 { line-height: 1.25; font-weight: 630 }
+  h1 { font-size: clamp(24px, 2.45vw, 32px); letter-spacing: -.048em }
+  h1 span { color: var(--accent) }
+  h2 { font-size: 19px; letter-spacing: -.026em }
+  button, input { font: inherit; color: inherit; background: none; border: 0; padding: 0 }
+  button, a, summary, .switch, .modes label { cursor: pointer; -webkit-tap-highlight-color: transparent }
+  button, a, .row, .brand, .heading, .action, .status, .field-box, .modes span, summary, .local {
+    display: flex; align-items: center;
+  }
+  button, a { text-decoration: none; justify-content: center; gap: 8px; border-radius: 9px; transition: background .15s, color .15s, border-color .15s }
+  button:focus-visible, a:focus-visible, summary:focus-visible, pre:focus-visible, .switch:has(:focus-visible) .track,
+  .modes input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px }
+  :focus:not(:focus-visible) { outline: none }
+  button:active { transform: translateY(1px) }
+  .icon {
+    width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
+    stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .symbols, .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .shell { max-width: 1160px; margin: auto; padding: clamp(30px, 6vh, 68px) 32px 38px }
+  header, .row, .heading, summary { justify-content: space-between; gap: 12px }
+  header { display: flex; align-items: center; margin-bottom: clamp(24px, 4.2vh, 42px) }
+  .brand { gap: 17px }
+  .brand p { color: var(--muted); font-size: 14px; margin-top: 5px }
+  .logo { width: 48px; color: var(--accent); flex: none }
+  .action { gap: 24px }
+  .local, .status { gap: 8px; font-size: 13px; font-weight: 500; color: #b7c3ca }
+  .local::before, .status::before {
+    content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
+    box-shadow: 0 0 0 4px #60eaca0e, 0 0 9px #60eaca65;
+  }
+  .outline { padding: 10px 15px; border: 1px solid #30363e; background: #ffffff04; font-size: 14px; font-weight: 530 }
+  .outline:hover { background: #ffffff0b; border-color: #46505c }
+  main { display: grid; grid-template-columns: 1.05fr 1fr; gap: 24px; align-items: stretch }
+  .panel {
+    --pad: 28px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+    min-width: 0; box-shadow: 0 12px 40px #00000014;
+  }
+  .heading { padding: 0 var(--pad); height: 70px; border-bottom: 1px solid var(--line); flex-shrink: 0 }
+  .heading h2 { display: flex; gap: 11px; align-items: center }
+  .heading h2 .icon { width: 21px; height: 21px; color: var(--accent) }
+  .quiet { color: var(--muted); font-weight: 500; font-size: 13px; padding: 7px 4px; gap: 6px; margin-right: -4px }
+  .quiet:hover, .icon-btn:hover, summary:hover { color: var(--accent) }
+  .quiet .icon { width: 16px; height: 16px }
+  .fields { padding: 23px var(--pad) var(--pad); display: grid; gap: 18px }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px }
+  .address { grid-template-columns: minmax(0, 1fr) 26% }
+  .field { min-width: 0 }
+  .field > label, legend { display: flex; align-items: center; gap: 7px; color: #d3dae2; font-size: 14px; font-weight: 520; margin-bottom: 8px }
+  .field-box {
+    border: 1px solid #303741; border-radius: 10px; height: 46px; gap: 10px; background: var(--field);
+    padding: 0 13px; color: #8793a2; transition: border-color .15s, box-shadow .15s;
+  }
+  .field-box:hover { border-color: #47515e }
+  .field-box:focus-within { border-color: #57cdb3; box-shadow: 0 0 0 3px #60eaca13 }
+  .field-box:focus-within > .icon { color: var(--accent) }
+  .field-box input { flex: 1; width: 100%; min-width: 0; height: 100%; color: var(--text); outline: none }
+  .field-box input::placeholder { opacity: 1; color: #758190 }
+  .field-box input:-webkit-autofill { -webkit-box-shadow: 0 0 0 50px var(--field) inset; -webkit-text-fill-color: var(--text) }
+  .field-box:has([aria-invalid="true"]) { border-color: var(--danger) }
+  .error, .warning { color: var(--danger); font-size: 13px; line-height: 1.4; margin-top: 6px }
+  .error:empty { display: none }
+  .icon-btn { width: 38px; height: 38px; color: var(--muted); flex: none; margin-right: -9px }
+  .icon-btn:hover { background: #ffffff08 }
+  .icon-btn .icon { width: 19px; height: 19px }
+  .auto { font-size: 12px; color: var(--muted); font-weight: 400 }
+  .field > label[for="profile"] { display: block }
+  fieldset, legend { border: 0; min-width: 0; padding: 0 }
+  .modes { display: flex; gap: 4px; background: var(--field); border-radius: 10px; padding: 4px; border: 1px solid var(--line) }
+  .modes label { flex: 1; position: relative }
+  .modes span { height: 37px; justify-content: center; gap: 8px; font-size: 14px; font-weight: 590; color: var(--muted); border: 1px solid transparent; border-radius: 7px }
+  .modes label:hover span { color: #dde4ea; background: #ffffff06 }
+  .modes input:checked + span { color: var(--accent); background: #16302f; border-color: #28564e }
+  .hint { font-size: 13px; color: var(--muted); line-height: 1.5 }
+  #rates .hint { margin-top: 8px }
+  .unit { font-size: 13px }
+  .settings { border-block: 1px solid var(--line); padding: 5px 0 }
+  .switch, summary { font-size: 14px; font-weight: 480; color: #dee4ea; min-height: 44px }
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: relative }
+  .switch:hover { color: white }
+  .track { position: relative; flex: none; width: 38px; height: 22px; border-radius: 18px; background: #39414d; transition: background .16s }
+  .track::after { content: ""; position: absolute; width: 16px; height: 16px; border-radius: 50%; top: 3px; left: 3px; background: #d2dae3; transition: transform .16s }
+  .switch input:checked + .track { background: var(--accent) }
+  .switch input:checked + .track::after { transform: translateX(16px); background: #102622 }
+  #obfs-field, .warning { margin: 4px 0 12px }
+  summary { list-style: none }
+  summary::-webkit-details-marker { display: none }
+  summary .icon { color: var(--muted); margin-right: 2px; transition: transform .16s }
+  details[open] summary .icon { transform: rotate(180deg) }
+  .routing { padding: 10px 0 14px }
+  .routing .hint { margin: 7px 0 8px }
+  .routing .field:last-child { margin-top: 12px }
+  .routing .field:last-child .hint { margin-bottom: 0 }
+  .primary { width: 100%; height: 49px; background: var(--accent); color: #08251d; font-weight: 640; gap: 12px; margin-top: 4px; border-radius: 10px }
+  .primary:hover { background: #81f4d8 }
+  .primary .icon { width: 20px; height: 20px; stroke-width: 2 }
+  .result { display: flex; flex-direction: column; overflow: hidden; scroll-margin-top: 16px }
+  .status { color: #a7b0be; border: 1px solid #30363f; background: #1c2129; padding: 4px 10px; border-radius: 30px; font-size: 12px; gap: 7px }
+  .status::before { box-shadow: none; background: #808d9d }
+  .status.ready { color: var(--accent); border-color: #224940; background: #152c29 }
+  .status.ready::before { background: currentColor }
+  .empty {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; min-height: 360px; padding-bottom: 8%; position: relative;
+    background: radial-gradient(ellipse 75% 52% at 50% 40%, #14363255, transparent);
+  }
+  .art { width: 100%; display: block; max-height: 256px; margin-bottom: 4px }
+  .empty h3 { font-size: 19px; letter-spacing: -.027em; padding-inline: 12px }
+  .empty p { font-size: 14px; line-height: 1.55; color: var(--muted); max-width: 340px; padding: 0 12px; margin-top: 10px; text-wrap: balance }
+  .privacy { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 19px var(--pad); border-top: 1px solid var(--line); color: var(--muted); font-size: 13px }
+  .privacy .icon { color: var(--accent); width: 16px; height: 16px }
+  .ready-body { display: flex; flex: 1; flex-direction: column; gap: 16px; padding: 20px var(--pad) var(--pad); min-width: 0 }
+  .ready-body h3 { font-size: 14px; letter-spacing: -.01em; font-weight: 560 }
+  .link-box { container-type: inline-size }
+  .link-box h3 { margin-right: auto }
+  .link-box .quiet { min-height: 36px; white-space: nowrap }
+  .link-box .qr-open { color: var(--accent); margin-right: 0 }
+  .qr-open:hover { background: #60eaca10 }
+  @container (max-width: 355px) {
+    .link-box .row { gap: 6px }
+    .link-box .quiet:not(.qr-open) { width: 36px }
+    .link-box .copy-label { display: none }
+  }
+  pre { margin-top: 6px; border-radius: 10px; background: var(--field); border: 1px solid var(--line); color: #c8d4e2; padding: 14px; font: 13px/1.65 var(--mono); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-color: #394650 transparent }
+  #link, #hy2 { max-height: 110px; color: #8fe6d1; padding-block: 10px; margin-top: 3px }
+  .yaml-box { display: flex; flex-direction: column; flex: 1 }
+  #yaml { height: 165px; flex-grow: 1; white-space: pre; tab-size: 2 }
+  .key { color: #80dbc5 }
+  .scalar { color: #e8c89c }
+  .export { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+  .export > * { height: 46px; margin: 0; font-size: 14px; padding-inline: 6px }
+  .export .primary { gap: 7px }
+  .secret-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px }
+  .secret-note .quiet { flex: none }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); pointer-events: none; background: #243932; border: 1px solid #386655; color: #c1ffea; width: max-content; max-width: 92%; padding: 11px 18px; border-radius: 10px; box-shadow: 0 8px 22px #0004; font-weight: 520; font-size: 14px; z-index: 1 }
+  .toast:empty { display: none }
+  dialog { width: min(475px, 92vw); margin: auto; padding: 0; color: var(--text); max-height: 88vh }
+  dialog::backdrop { background: #030609b0; backdrop-filter: blur(5px) }
+  #qr-dialog { width: min(440px, 94vw); max-height: 96vh }
+  #qr-dialog .heading { height: 60px }
+  .qr-body { padding: 18px var(--pad) 22px; text-align: center }
+  .qr-formats { display: flex; padding: 4px; background: var(--field); border-radius: 10px; border: 1px solid var(--line) }
+  .qr-formats button { flex: 1; min-height: 35px; font: 14px var(--mono); color: var(--muted); border-radius: 7px }
+  .qr-formats button[aria-pressed="true"] { background: #16302f; color: var(--accent); box-shadow: inset 0 0 0 1px #28564e }
+  .qr-formats button:hover { color: var(--text) }
+  #qr-image { display: block; width: min(100%, max(222px, 96vh - 245px)); height: auto; margin: 20px auto; border-radius: 10px; image-rendering: pixelated }
+  #qr-error { margin: 24px auto }
+  .qr-body p { text-wrap: balance }
+  .qr-body .hint { margin-top: 7px }
+  .help-content { padding: 24px var(--pad) 28px; font-size: 14px; line-height: 1.6; color: #b8c2ce }
+  .help-content h3 { font-size: 15px; margin: 20px 0 6px; color: var(--text) }
+  .help-content h3:first-child { margin-top: 0 }
+  .help-content code { font: 13px var(--mono); color: var(--accent) }
+  .help-content .hint { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line) }
+  ::selection { background: #24564a; color: white }
+  @media (min-width: 811px) and (max-height: 840px) {
+    .shell { padding-block: 22px }
+    header { margin-bottom: 22px }
+    .heading { height: 60px }
+    .fields { padding-block: 17px 20px; gap: 13px }
+    .field > label, legend { margin-bottom: 6px }
+    .field-box { height: 43px }
+    .switch, summary { min-height: 39px }
+    .primary { height: 46px }
+    .ready-body { gap: 9px; padding-block: 12px 20px }
+    #yaml { height: 135px }
+  }
+  @media (max-width: 980px) {
+    .shell { padding: 30px 22px }
+    main { gap: 16px }
+    .panel { --pad: 21px }
+    .pair { gap: 12px }
+    .action { gap: 16px }
+    .field-box { gap: 8px; padding-inline: 11px }
+    .export { grid-template-columns: 1fr }
+    .secret-note { flex-wrap: wrap }
+  }
+  @media (min-width: 811px) and (max-width: 920px) {
+    h2 { font-size: 17px }
+    #reset-form span, .name-row label span.long { display: none }
+    .quiet#reset-form { width: 36px; height: 36px; margin-right: -7px }
+  }
+  @media (max-width: 810px) {
+    .shell { max-width: 620px }
+    .local { display: none }
+    main { grid-template-columns: minmax(0, 1fr); gap: 20px }
+    .empty { min-height: 290px }
+    .art { max-height: 200px }
+    .export { grid-template-columns: 1fr 1fr }
+    .heading { height: 62px }
+    #yaml { height: 305px }
+  }
+  @media (max-width: 560px) {
+    .shell { padding: 25px 14px }
+    .panel { --pad: 18px; border-radius: 15px }
+    .brand { gap: 10px }
+    .logo { width: 34px }
+    header { position: relative; margin-bottom: 20px; gap: 5px; padding: 0 4px 26px }
+    h1 { font-size: clamp(18px, 5.85vw, 26px) }
+    h2 { font-size: 17px }
+    .heading h2 { gap: 8px }
+    .heading h2 .icon { width: 19px; height: 19px }
+    .brand p { position: absolute; left: 4px; bottom: 0; font-size: 13px }
+    #guide { width: 37px; height: 37px; padding: 0 }
+    #guide span, #reset-form span { display: none }
+    .quiet#reset-form { width: 36px; height: 36px; margin-right: -7px }
+    .fields { gap: 16px; padding-top: 18px }
+    .field-box input { font-size: 16px }
+    .field-box input::placeholder { font-size: 14px }
+    .address { grid-template-columns: minmax(0, 1fr) 23% }
+    .address .field:nth-child(2) .icon, .name-row .icon { display: none }
+    .name-row label span.long { display: none }
+    .field > label, legend { font-size: 13px; margin-bottom: 6px }
+    .unit { font-size: 12px }
+    .privacy { font-size: 12px; padding-block: 16px }
+    .empty h3 { font-size: 18px }
+    .export { grid-template-columns: 1fr }
+    .export .primary { grid-row: 1 }
+    .secret-note { padding-top: 12px }
+    .ready-body { gap: 13px; padding-top: 14px }
+  }
+  @media (max-width: 370px) {
+    .shell { padding-inline: 9px }
+    .panel { --pad: 13px }
+    .logo { width: 28px }
+    .brand { gap: 6px }
+    .brand p { font-size: 12px }
+    h2 { font-size: 15px }
+    .heading h2 { gap: 6px }
+    .field-box { padding-inline: 9px; gap: 6px }
+    .field-box > .icon { display: none }
+    .auto { font-size: 11px }
+    .pair { gap: 8px }
+    .privacy { gap: 5px; font-size: 11px }
+    .ready-body h3 { font-size: 13px }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::after { transition: none !important } }
+</style>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="qr-icon" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3v4m7-7v3m-3 4h3v-1M6.5 6.5h.01m11 0h.01m-11 11h.01"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1Zm0 0v14"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 6h3m5 0h10M3 12h10m5 0h3M3 18h5m5 0h8"/><circle cx="8.5" cy="6" r="2.3"/><circle cx="15.5" cy="12" r="2.3"/><circle cx="10.5" cy="18" r="2.3"/></symbol>
+  <symbol id="undo" viewBox="0 0 24 24"><path d="M3 4v6h6M3.5 10a8.6 8.6 0 1 1 1.7 8"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 12h18"/></symbol>
+  <symbol id="hash" viewBox="0 0 24 24"><path d="M10 3 6 21M18 3l-4 18M4 9h17M3 15h17"/></symbol>
+  <symbol id="key" viewBox="0 0 24 24"><path d="M12 12a6 6 0 1 0-1.6-3L2 17.4V22h4v-3h3v-3h2l2.2-2.2"/><circle cx="17" cy="7" r="1"/></symbol>
+  <symbol id="tag" viewBox="0 0 24 24"><path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h7l9.1 9.1a2 2 0 0 1 0 2.8l-5.7 5.7a2 2 0 0 1-2.8 0L3 11.5Z"/><circle cx="8" cy="8" r="1.25"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2c3 2 5.7 3 9 3.5V11c0 5-4 9-9 11-5-2-9-6-9-11V5.5C6.3 5 9 4 12 2Z"/><path d="m8.5 12 2.4 2.4 4.8-5"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12S5.5 5 12 5s10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M9.8 5.3Q11 5 12 5c6.5 0 10 7 10 7s-.9 1.9-2.9 3.7M6 6.9A18.2 18.2 0 0 0 2 12s3.5 7 10 7c2.4 0 4.3-.9 5-1.5M10 10a3 3 0 0 0 4 4"/></symbol>
+  <symbol id="wave" viewBox="0 0 24 24"><path d="M2 13h4l3-9 5 16 3-10 2 3h3"/></symbol>
+  <symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7Z"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M7.5 10V7a4.5 4.5 0 1 1 9 0v3M12 14v3"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V5a3 3 0 0 1 3-3h8a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+</svg>
+<div class="shell">
+  <header>
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 52 48" aria-hidden="true">
+        <path fill="currentColor" d="M13 3h12L12 45H0zm27 0h12L39 45H27z"/>
+        <path fill="currentColor" d="M21 19h17l-7 10H14z"/>
+        <path fill="#0b5246" d="m18.7 19-3.1 10h-3l3.1-10zm17.7 0-3.1 10h-3l3.1-10z" opacity=".35"/>
+      </svg>
+      <div>
+        <h1>Hysteria<span>2</span> Configurator</h1>
+        <p>Ссылки и YAML для Mihomo и Clash Verge</p>
+      </div>
+    </div>
+    <div class="action">
+      <span class="local">Локальный режим</span>
+      <button id="guide" class="outline" type="button" aria-label="Инструкция" aria-haspopup="dialog">
+        <svg class="icon" aria-hidden="true"><use href="#book"/></svg><span>Инструкция</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <form class="panel" id="config" autocomplete="off" spellcheck="false" autocapitalize="off" novalidate>
+      <div class="heading">
+        <h2><svg class="icon" aria-hidden="true"><use href="#sliders"/></svg>Параметры подключения</h2>
+        <button id="reset-form" type="reset" class="quiet" aria-label="Сбросить параметры" title="Сбросить параметры">
+          <svg class="icon" aria-hidden="true"><use href="#undo"/></svg><span>Сбросить</span>
+        </button>
+      </div>
+      <div class="fields">
+        <div class="pair address">
+          <div class="field">
+            <label for="server">Домен сервера</label>
+            <div class="field-box">
+              <svg class="icon" aria-hidden="true"><use href="#globe"/></svg>
+              <input id="server" placeholder="vpn.example.com" inputmode="url" required>
+            </div>
+          </div>
+          <div class="field">
+            <label for="port">Порт</label>
+            <div class="field-box">
+              <svg class="icon" aria-hidden="true"><use href="#hash"/></svg>
+              <input id="port" inputmode="numeric" value="443" required>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="auth">Аутентификация</label>
+          <div class="field-box">
+            <svg class="icon" aria-hidden="true"><use href="#key"/></svg>
+            <input id="auth" type="password" placeholder="Пароль или логин:пароль" autocomplete="off" required>
+            <button type="button" class="icon-btn" aria-label="Показать пароль" aria-controls="auth">
+              <svg class="icon" aria-hidden="true"><use href="#eye"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="pair name-row">
+          <div class="field">
+            <label for="profile">Название <span class="long">подключения</span></label>
+            <div class="field-box">
+              <svg class="icon" aria-hidden="true"><use href="#tag"/></svg>
+              <input id="profile" value="IPv4" placeholder="IPv4">
+            </div>
+          </div>
+          <div class="field">
+            <label for="sni">SNI <span class="auto" id="auto">· авто</span></label>
+            <div class="field-box">
+              <svg class="icon" aria-hidden="true"><use href="#shield"/></svg>
+              <input id="sni" placeholder="Как у сервера" inputmode="url">
+            </div>
+          </div>
+        </div>
+
+        <fieldset>
+          <legend>Контроль перегрузки</legend>
+          <div class="modes">
+            <label><input class="sr-only" type="radio" name="mode" value="bbr" checked>
+              <span><svg class="icon" aria-hidden="true"><use href="#wave"/></svg>BBR</span>
+            </label>
+            <label><input class="sr-only" type="radio" name="mode" id="brutal" value="brutal">
+              <span><svg class="icon" aria-hidden="true"><use href="#bolt"/></svg>Brutal</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div id="rates" hidden>
+          <div class="pair">
+            <div class="field">
+              <label for="down">Download</label>
+              <div class="field-box"><input id="down" inputmode="numeric" placeholder="100" required><span class="unit">Mbps</span></div>
+            </div>
+            <div class="field">
+              <label for="up">Upload</label>
+              <div class="field-box"><input id="up" inputmode="numeric" placeholder="30" required><span class="unit">Mbps</span></div>
+            </div>
+          </div>
+          <p class="hint">Скорости Brutal применяются только в YAML.</p>
+        </div>
+
+        <div class="settings">
+          <label class="switch">Проверка TLS-сертификата
+            <input class="sr-only" type="checkbox" role="switch" id="tls" checked><span class="track"></span>
+          </label>
+          <p class="warning" id="tls-warning" role="alert" hidden>Без проверки сертификата клиент может подключиться к поддельному серверу.</p>
+          <label class="switch">Обфускация Salamander
+            <input class="sr-only" type="checkbox" role="switch" id="obfs" aria-controls="obfs-field"><span class="track"></span>
+          </label>
+          <div class="field" id="obfs-field" hidden>
+            <label for="secret">Пароль Salamander</label>
+            <div class="field-box">
+              <svg class="icon" aria-hidden="true"><use href="#key"/></svg>
+              <input id="secret" type="password" placeholder="Минимум 4 байта" autocomplete="off" required>
+              <button type="button" class="icon-btn" aria-label="Показать пароль Salamander" aria-controls="secret">
+                <svg class="icon" aria-hidden="true"><use href="#eye"/></svg>
+              </button>
+            </div>
+          </div>
+          <details id="routing">
+            <summary>Маршрутизация <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>
+            <div class="routing">
+              <div class="field">
+                <label for="group">Название группы прокси</label>
+                <div class="field-box"><input id="group" value="PROXY" placeholder="PROXY"></div>
+                <p class="hint">В YAML группа позволяет выбрать этот сервер или DIRECT. Все запросы, кроме исключений ниже, идут через группу.</p>
+              </div>
+              <label class="switch">Локальная сеть напрямую
+                <input class="sr-only" type="checkbox" role="switch" id="lan" checked><span class="track"></span>
+              </label>
+              <label class="switch">Домены .ru, .рф и .su напрямую
+                <input class="sr-only" type="checkbox" role="switch" id="ru"><span class="track"></span>
+              </label>
+              <div class="field">
+                <label for="direct">Другие домены напрямую</label>
+                <div class="field-box"><input id="direct" placeholder="example.org, example.net"></div>
+                <p class="hint">Через запятую, без протокола. Правило включает поддомены.</p>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <button type="submit" class="primary">Сгенерировать <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+      </div>
+    </form>
+
+    <section class="panel result" id="result" aria-labelledby="result-title">
+      <div class="heading">
+        <h2 id="result-title" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#code"/></svg>Результат</h2>
+        <span class="status" id="status" role="status">Ожидание</span>
+      </div>
+      <div class="empty" id="empty">
+        <svg class="art" viewBox="0 0 520 254" fill="none" aria-hidden="true">
+          <defs>
+            <pattern id="dots" width="17" height="17" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r=".95" fill="#70c8b9" opacity=".34"/></pattern>
+            <radialGradient id="fade"><stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+            <mask id="faded"><ellipse cx="260" cy="126" rx="327" ry="127" fill="url(#fade)"/></mask>
+            <linearGradient id="thread">
+              <stop stop-color="#32908d" stop-opacity=".05"/><stop offset=".23" stop-color="#4fdfc5"/>
+              <stop offset=".5" stop-color="#247873"/><stop offset=".76" stop-color="#55e8c5"/><stop offset="1" stop-color="#5184b2" stop-opacity=".06"/>
+            </linearGradient>
+            <linearGradient id="cover" x2=".8" y2="1">
+              <stop stop-color="#29524e"/><stop offset=".55" stop-color="#142f30"/><stop offset="1" stop-color="#102226"/>
+            </linearGradient>
+            <linearGradient id="edge" x2=".35" y2="1">
+              <stop stop-color="#8fffe4"/><stop offset="1" stop-color="#2aa48e"/>
+            </linearGradient>
+            <radialGradient id="halo">
+              <stop stop-color="#33f5c2" stop-opacity=".23"/><stop offset="1" stop-color="#2ed1ae" stop-opacity="0"/>
+            </radialGradient>
+            <g id="point"><circle r="9" fill="#5cf0d1" opacity=".08"/><circle r="4.3" fill="#173832" stroke="#52c2aa" stroke-width=".8"/><circle r="2" fill="#9dffe5"/></g>
+          </defs>
+          <rect width="520" height="254" fill="url(#dots)" mask="url(#faded)"/>
+          <g id="threads" stroke="url(#thread)" stroke-width=".85"></g>
+          <use href="#point" x="106" y="108"/><use href="#point" x="357" y="152"/>
+          <circle cx="260" cy="132" r="115" fill="url(#halo)"/>
+          <g stroke-linejoin="round" stroke-linecap="round">
+            <rect x="221" y="89" width="78" height="92" rx="13" transform="rotate(-16 260 135)" fill="#142628" stroke="#27695f"/>
+            <rect x="221" y="89" width="78" height="92" rx="13" transform="rotate(13 260 135)" fill="#173a36" stroke="#328c7a"/>
+            <path d="M232 80h40l28 28v58q0 12-12 12h-56q-12 0-12-12V92q0-12 12-12Z" fill="url(#cover)" stroke="url(#edge)" stroke-width="1.7"/>
+            <path d="M272 81v19q0 8 8 8h19" stroke="#83efd4" stroke-width="1.6" fill="#286052"/>
+            <path d="m248 128-10 9 10 9m24-18 10 9-10 9m-8-22-8 26" stroke="#80ffdd" stroke-width="3.3"/>
+          </g>
+          <path d="M175 59h8m-4-4v8m157 128h8m-4-4v8m-184 2h5m-2.5-2.5v5M355 67h5m-2.5-2.5v5" stroke="#70d3bd" stroke-width="1.3" opacity=".75"/>
+        </svg>
+        <h3>Здесь появится конфигурация</h3>
+        <p>Укажите сервер и пароль, затем нажмите «Сгенерировать».</p>
+      </div>
+      <p class="privacy" id="privacy"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg>Данные не отправляются и не сохраняются</p>
+
+      <div class="ready-body" id="ready" hidden>
+        <div class="link-box">
+          <div class="row">
+            <h3 id="link-title">Ссылка Hysteria2</h3>
+            <button type="button" class="quiet qr-open" data-scheme="hysteria2" aria-label="QR-код Hysteria2" aria-haspopup="dialog">
+              <svg class="icon" aria-hidden="true"><use href="#qr-icon"/></svg>QR-код
+            </button>
+            <button type="button" class="quiet" id="copy-link" aria-label="Скопировать ссылку Hysteria2" title="Скопировать ссылку Hysteria2">
+              <svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span class="copy-label">Копировать</span>
+            </button>
+          </div>
+          <pre id="link" tabindex="0" aria-labelledby="link-title"></pre>
+        </div>
+        <div class="link-box">
+          <div class="row">
+            <h3 id="hy2-title">Ссылка hy2 <span class="auto">· ALPN h3</span></h3>
+            <button type="button" class="quiet qr-open" data-scheme="hy2" aria-label="QR-код hy2" aria-haspopup="dialog">
+              <svg class="icon" aria-hidden="true"><use href="#qr-icon"/></svg>QR-код
+            </button>
+            <button type="button" class="quiet" id="copy-hy2" aria-label="Скопировать ссылку hy2" title="Скопировать ссылку hy2">
+              <svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span class="copy-label">Копировать</span>
+            </button>
+          </div>
+          <pre id="hy2" tabindex="0" aria-labelledby="hy2-title"></pre>
+        </div>
+        <div class="yaml-box">
+          <div class="row">
+            <h3 id="yaml-title">YAML <span class="auto">· Mihomo</span></h3>
+            <button type="button" class="quiet" id="copy-yaml" aria-label="Скопировать YAML">
+              <svg class="icon" aria-hidden="true"><use href="#copy"/></svg>Копировать
+            </button>
+          </div>
+          <pre id="yaml" tabindex="0" aria-labelledby="yaml-title"></pre>
+        </div>
+        <div class="secret-note">
+          <p class="hint">Ссылки и файл содержат пароли.</p>
+          <button type="button" id="reveal" class="quiet" aria-pressed="false">
+            <svg class="icon" aria-hidden="true"><use href="#eye"/></svg><span>Показать пароли</span>
+          </button>
+        </div>
+        <div class="export">
+          <button type="button" id="new" class="outline"><svg class="icon" aria-hidden="true"><use href="#plus"/></svg>Новая конфигурация</button>
+          <a id="save-file" class="primary" download><svg class="icon" aria-hidden="true"><use href="#download"/></svg>Скачать .yaml</a>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog class="panel" id="qr-dialog" aria-labelledby="qr-title" aria-describedby="qr-note">
+  <div class="heading">
+    <h2 id="qr-title"><svg class="icon" aria-hidden="true"><use href="#qr-icon"/></svg>QR-код подключения</h2>
+    <button type="button" class="icon-btn" id="close-qr" aria-label="Закрыть QR-код"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+  </div>
+  <div class="qr-body">
+    <div class="qr-formats" role="group" aria-label="Формат ссылки">
+      <button type="button" data-scheme="hysteria2" aria-pressed="false">hysteria2://</button>
+      <button type="button" data-scheme="hy2" aria-pressed="false">hy2://</button>
+    </div>
+    <canvas id="qr-image" role="img"></canvas>
+    <p id="qr-error" class="error" role="alert" hidden></p>
+    <p id="qr-scan">Отсканируйте код в приложении на телефоне.</p>
+    <p class="hint" id="qr-note">Код содержит пароль. Показывайте его только тем, кому доверяете доступ.</p>
+  </div>
+</dialog>
+<dialog class="panel" id="instructions" aria-labelledby="help-title">
+  <div class="heading">
+    <h2 id="help-title">Инструкция</h2>
+    <button type="button" class="icon-btn" id="dismiss" aria-label="Закрыть инструкцию"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+  </div>
+  <div class="help-content">
+    <h3>1. Укажите данные сервера</h3>
+    <p>Введите домен или IP без порта и протокола. В поле аутентификации укажите пароль или пару <code>логин:пароль</code> без предварительного кодирования. Если SNI пуст, используется адрес сервера. Для подключения по IP с доменным сертификатом укажите его домен в SNI.</p>
+    <h3>2. Выберите режим</h3>
+    <p>BBR подбирает скорость автоматически. Для Brutal задайте скорости загрузки и отдачи в Мбит/с. Включайте Salamander только с паролем, настроенным на сервере.</p>
+    <h3>3. Создайте и импортируйте профиль</h3>
+    <p>Нажмите «Сгенерировать». Скопируйте подходящую для клиента ссылку <code>hysteria2://</code> или <code>hy2://</code>. В ссылке <code>hy2://</code> с ALPN h3 вместо стандартного названия IPv4 используется логин, если он указан.</p>
+    <p>На телефоне откройте сканер в приложении для подключения. Нажмите «QR-код» рядом с нужной ссылкой и наведите камеру на код. Он содержит полную ссылку, даже если пароль скрыт.</p>
+    <p>Для Clash Verge импортируйте скачанный YAML как локальный профиль. Скорости и правила маршрутизации включены только в YAML.</p>
+    <p class="hint">Всё работает локально. Кнопки копируют полные значения, даже когда пароли скрыты. Сброс очищает форму, но не удаляет скачанный файл и содержимое буфера обмена.</p>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+<noscript>Для генерации конфигураций включите JavaScript в браузере.</noscript>
+<script>
+'use strict';
+
+// Parse hosts locally. URL normalizes IDNs and compressed IPv6 without doing a lookup.
+function host(value) {
+  const raw = value.trim().replace(/\.$/, '');
+  if (!raw || /[\s\\\/@?#%\x00-\x1f\x7f]/.test(raw)) return '';
+  try {
+    if (raw.includes(':')) {
+      const ip = raw.replace(/^\[(.*)\]$/, '$1');
+      if (!/^[\da-f:.]+$/i.test(ip)) return '';
+      return new URL('https://[' + ip + ']/').hostname.slice(1, -1);
+    }
+    const name = new URL('https://' + raw + '/').hostname;
+    // Reject shorthand, octal and hexadecimal IPv4 interpretations.
+    if (/^[\d.]+$/.test(name)) return name === raw ? name : '';
+    if (name.length > 253 || !name.split('.').every(part =>
+      /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(part))) return '';
+    return name;
+  } catch {
+    return '';
+  }
+}
+
+function encode(value) {
+  return encodeURIComponent(value).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+}
+
+// The first colon separates user and password. Bandwidth is local to the client.
+function makeLink(data, masked = false, scheme = 'hysteria2') {
+  const { auth, server, port, sni, insecure, secret, name } = data;
+  const short = scheme === 'hy2';
+  const colon = auth.indexOf(':');
+  const user = colon === -1 ? '' : auth.slice(0, colon);
+  const login = user ? encode(user) + ':' + encode(auth.slice(colon + 1)) : encode(auth);
+  const label = short && user && name === 'IPv4' ? user : name;
+  const address = server.includes(':') ? '[' + server + ']' : server;
+  let query = 'sni=' + encode(sni);
+  if (short) query += '&alpn=h3';
+  query += '&insecure=' + Number(insecure);
+  if (short) query += '&allowInsecure=' + Number(insecure);
+  if (secret) query += '&obfs=salamander&obfs-password=' + (masked ? '••••••' : encode(secret));
+  return scheme + '://' + (masked ? '••••••' : login) + '@' + address + ':' + port +
+    (short ? '?' : '/?') + query + '#' + encode(label);
+}
+
+// JSON double-quoted scalars are YAML strings. Protect YAML-specific line breaks too.
+function quote(value) {
+  return JSON.stringify(value).replace(/[\u0085\u2028\u2029\ufffe\uffff]/g,
+    char => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
+}
+
+function makeYaml(data, masked) {
+  const { name, server, port, auth, sni, insecure, up, down, secret, group, lan, domains } = data;
+  const lines = [
+    'mixed-port: 7890',
+    'allow-lan: false',
+    'mode: rule',
+    'log-level: warning',
+    '',
+    'proxies:',
+    '  - name: ' + quote(name),
+    '    type: hysteria2',
+    '    server: ' + quote(server),
+    '    port: ' + port,
+    '    password: ' + quote(masked ? '••••••' : auth),
+    '    sni: ' + quote(sni),
+    '    skip-cert-verify: ' + insecure,
+    '    udp: true'
+  ];
+  if (up && down) lines.push('    up: "' + up + ' Mbps"', '    down: "' + down + ' Mbps"');
+  if (secret) lines.push('    obfs: salamander', '    obfs-password: ' + quote(masked ? '••••••' : secret));
+  lines.push('',
+    'proxy-groups:',
+    '  - name: ' + quote(group),
+    '    type: select',
+    '    proxies:',
+    '      - ' + quote(name),
+    '      - DIRECT',
+    '',
+    'rules:'
+  );
+  const direct = new Set(domains);
+  if (lan) {
+    for (const suffix of ['localhost', 'local', 'lan', 'home.arpa']) direct.add(suffix);
+    for (const subnet of ['127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16',
+                           '169.254.0.0/16', '::1/128', 'fc00::/7', 'fe80::/10']) {
+      const type = subnet.includes(':') ? 'IP-CIDR6' : 'IP-CIDR';
+      lines.push('  - ' + type + ',' + subnet + ',DIRECT,no-resolve');
+    }
+  }
+  for (const suffix of direct) lines.push('  - DOMAIN-SUFFIX,' + suffix + ',DIRECT');
+  lines.push('  - ' + quote('MATCH,' + group));
+  return lines.join('\n') + '\n';
+}
+
+const byId = id => document.getElementById(id);
+const form = byId('config');
+const valueOf = id => byId(id).value.trim();
+const checked = id => byId(id).checked;
+const reserved = /^(DIRECT|REJECT|REJECT-DROP|COMPATIBLE|PASS|PASS-RULE|GLOBAL)$/i;
+const invalidText = /[\x00-\x1f\x7f-\x9f\ud800-\udfff\ufffe\uffff]/u;
+let current = null;
+let toastTimer;
+
+function flash(message) {
+  clearTimeout(toastTimer);
+  byId('toast').textContent = message;
+  toastTimer = setTimeout(() => { byId('toast').textContent = ''; }, 3300);
+}
+
+function clearError(input) {
+  if (!input.hasAttribute('aria-invalid')) return;
+  input.removeAttribute('aria-invalid');
+  input.removeAttribute('aria-describedby');
+  byId(input.id + '-error').remove();
+}
+
+function readConfig() {
+  let firstError;
+  function error(id, text) {
+    const input = byId(id);
+    const message = document.createElement('p');
+    message.className = 'error';
+    message.id = id + '-error';
+    message.textContent = text;
+    input.closest('.field').append(message);
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-describedby', message.id);
+    if (input.closest('details')) byId('routing').open = true;
+    if (!firstError) firstError = input;
+  }
+
+  form.querySelectorAll('[aria-invalid]').forEach(clearError);
+  const server = host(valueOf('server'));
+  if (!server) error('server', 'Введите домен или IP без протокола и порта.');
+  const port = Number(valueOf('port'));
+  if (!/^\d+$/.test(valueOf('port')) || port < 1 || port > 65535) error('port', 'От 1 до 65535.');
+
+  // Do not trim or URL-decode credentials.
+  const auth = byId('auth').value;
+  const colon = auth.indexOf(':');
+  if (!auth.trim() || invalidText.test(auth)) error('auth', 'Введите пароль без управляющих символов.');
+  else if (colon >= 0 && (!auth.slice(0, colon).trim() || !auth.slice(colon + 1).trim())) {
+    error('auth', 'В паре логин:пароль заполните обе части.');
+  }
+
+  const name = valueOf('profile') || 'IPv4';
+  if (reserved.test(name) || invalidText.test(name)) error('profile', 'Выберите другое имя подключения.');
+  const sni = valueOf('sni') ? host(valueOf('sni')) : server;
+  if (valueOf('sni') && !sni) error('sni', 'Укажите домен или IP без порта.');
+
+  const speeds = {};
+  if (checked('brutal')) {
+    for (const id of ['down', 'up']) {
+      const rate = valueOf(id);
+      if (!/^\d+$/.test(rate) || +rate < 1 || +rate > 1000000000) {
+        error(id, 'Введите целое число от 1 до 10⁹.');
+      } else speeds[id] = +rate;
+    }
+  }
+  const secret = checked('obfs') ? byId('secret').value : '';
+  if (checked('obfs') && (!secret.trim() || invalidText.test(secret) || new TextEncoder().encode(secret).length < 4)) {
+    error('secret', 'Введите пароль длиной от 4 байт UTF-8 без управляющих символов.');
+  }
+
+  const group = valueOf('group') || 'PROXY';
+  if (group === name || reserved.test(group) || invalidText.test(group) || /[,()]/.test(group)) {
+    error('group', 'Выберите уникальное имя группы без запятых, скобок и служебных имён.');
+  }
+  const domains = checked('ru') ? ['ru', 'xn--p1ai', 'su'] : [];
+  if (valueOf('direct')) {
+    for (const raw of valueOf('direct').split(',')) {
+      const domain = host(raw.trim().replace(/^\./, ''));
+      if (!domain || domain.includes(':') || /^[\d.]+$/.test(domain)) {
+        error('direct', 'Укажите только домены через запятую, без IP, путей и портов.');
+        break;
+      }
+      domains.push(domain);
+    }
+  }
+
+  if (firstError) {
+    firstError.focus();
+    return null;
+  }
+  return { server, port, name, auth, sni, ...speeds, insecure: !checked('tls'), secret, group, lan: checked('lan'), domains };
+}
+
+function syncForm() {
+  byId('rates').hidden = !checked('brutal');
+  byId('obfs-field').hidden = !checked('obfs');
+  byId('tls-warning').hidden = checked('tls');
+  byId('sni').placeholder = valueOf('server') || 'Как у сервера';
+  byId('auto').hidden = Boolean(valueOf('sni'));
+  if (!checked('brutal')) ['down', 'up'].forEach(id => clearError(byId(id)));
+  if (!checked('obfs')) {
+    clearError(byId('secret'));
+    if (byId('secret').type === 'text') showFormPassword(form.querySelector('[aria-controls="secret"]'), false);
+  }
+}
+
+function showFormPassword(button, show) {
+  const input = byId(button.getAttribute('aria-controls'));
+  input.type = show ? 'text' : 'password';
+  button.querySelector('use').setAttribute('href', show ? '#eye-off' : '#eye');
+  button.setAttribute('aria-label', (show ? 'Скрыть' : 'Показать') + ' пароль' + (input.id === 'secret' ? ' Salamander' : ''));
+}
+
+const eyes = form.querySelectorAll('button[aria-controls]');
+eyes.forEach(button => button.addEventListener('click', () => {
+  const input = byId(button.getAttribute('aria-controls'));
+  showFormPassword(button, input.type === 'password');
+}));
+
+// A real download link also supports the browser's "Save link as" menu on file://.
+const saveFile = byId('save-file');
+function setResult(data) {
+  if (qrDialog.open) qrDialog.close();
+  if (saveFile.hasAttribute('href')) {
+    URL.revokeObjectURL(saveFile.href);
+    saveFile.removeAttribute('href');
+    saveFile.removeAttribute('download');
+  }
+  current = data;
+  byId('ready').hidden = !data;
+  byId('empty').hidden = byId('privacy').hidden = Boolean(data);
+  byId('status').classList.toggle('ready', Boolean(data));
+  byId('status').textContent = data ? 'Готово' : 'Ожидание';
+  if (data) {
+    preview(false);
+    byId('link').scrollTop = byId('hy2').scrollTop = 0;
+    byId('yaml').scrollTop = byId('yaml').scrollLeft = 0;
+    const blob = new Blob([makeYaml(data)], { type: 'application/yaml;charset=utf-8' });
+    const safeName = Array.from(data.name.replace(/[\\/:*?"<>|]/g, '-')).slice(0, 48).join('');
+    saveFile.download = 'hysteria2-' + safeName + '.yaml';
+    saveFile.href = URL.createObjectURL(blob);
+  } else {
+    byId('link').textContent = byId('hy2').textContent = byId('yaml').textContent = '';
+  }
+}
+
+function preview(show) {
+  const button = byId('reveal');
+  button.setAttribute('aria-pressed', String(show));
+  button.querySelector('span').textContent = show ? 'Скрыть пароли' : 'Показать пароли';
+  button.querySelector('use').setAttribute('href', show ? '#eye-off' : '#eye');
+  byId('link').textContent = makeLink(current, !show);
+  byId('hy2').textContent = makeLink(current, !show, 'hy2');
+  const yaml = byId('yaml');
+  const fragment = document.createDocumentFragment();
+  for (const line of makeYaml(current, !show).trimEnd().split('\n')) {
+    const match = line.match(/^(\s*(?:- )?)([\w-]+:)(.*)$/);
+    if (match) {
+      const key = document.createElement('span');
+      key.className = 'key';
+      key.textContent = match[2];
+      const scalar = document.createElement('span');
+      scalar.className = 'scalar';
+      scalar.textContent = match[3];
+      fragment.append(match[1], key, scalar);
+    } else fragment.append(line);
+    fragment.append('\n');
+  }
+  yaml.replaceChildren(fragment);
+}
+
+form.addEventListener('input', event => {
+  clearError(event.target);
+  if (current) setResult(null);
+  syncForm();
+});
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  const data = readConfig();
+  if (!data) return;
+  eyes.forEach(button => showFormPassword(button, false));
+  setResult(data);
+  byId('result-title').focus({ preventScroll: true });
+  if (byId('result').getBoundingClientRect().top < 0 || matchMedia('(max-width: 810px)').matches) {
+    byId('result').scrollIntoView({ block: 'start' });
+  }
+});
+form.addEventListener('reset', () => {
+  setResult(null);
+  byId('toast').textContent = '';
+  form.querySelectorAll('[aria-invalid]').forEach(clearError);
+  eyes.forEach(button => showFormPassword(button, false));
+  byId('routing').open = false;
+  // Default values are restored after the reset event.
+  setTimeout(syncForm, 0);
+});
+byId('new').addEventListener('click', () => {
+  form.reset();
+  byId('server').focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+});
+byId('reveal').addEventListener('click', () => preview(byId('reveal').getAttribute('aria-pressed') !== 'true'));
+
+// Some browsers deny the asynchronous Clipboard API on file:// pages.
+async function copyResult(kind) {
+  if (!current) return;
+  const scheme = kind === 'hy2' ? 'hy2' : 'hysteria2';
+  const text = kind === 'yaml' ? makeYaml(current) : makeLink(current, false, scheme);
+  const success = kind === 'yaml' ? 'YAML скопирован' : 'Ссылка ' + scheme + ' скопирована';
+  try {
+    await navigator.clipboard.writeText(text);
+    flash(success);
+    return;
+  } catch {
+    const temp = document.createElement('textarea');
+    temp.value = text;
+    temp.className = 'sr-only';
+    temp.readOnly = true;
+    const previous = document.activeElement;
+    document.body.append(temp);
+    temp.focus({ preventScroll: true });
+    temp.select();
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch { /* Manual selection below. */ }
+    temp.remove();
+    previous?.focus({ preventScroll: true });
+    if (copied) return flash(success);
+  }
+  if (!current) return;
+  if (byId('reveal').getAttribute('aria-pressed') !== 'true') {
+    flash('Браузер запретил копирование. Нажмите «Показать пароли» и скопируйте текст вручную.');
+    return;
+  }
+  const range = document.createRange();
+  range.selectNodeContents(byId(kind));
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  flash('Текст выделен. Скопируйте его с помощью Ctrl+C или ⌘C.');
+}
+
+byId('copy-link').addEventListener('click', () => copyResult('link'));
+byId('copy-hy2').addEventListener('click', () => copyResult('hy2'));
+byId('copy-yaml').addEventListener('click', () => copyResult('yaml'));
+
+// Generated links are ASCII after percent-encoding. Keep a four-module quiet zone.
+function drawQr(canvas, link) {
+  const { QrCode } = qrcodegen;
+  if (link.length > 2953) throw new RangeError('Data too long');
+  const qr = QrCode.encodeText(link, link.length <= 2331 ? QrCode.Ecc.MEDIUM : QrCode.Ecc.LOW);
+  const scale = 8;
+  canvas.width = canvas.height = (qr.size + 8) * scale;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#000';
+  for (let y = 0; y < qr.size; y++) {
+    for (let x = 0; x < qr.size; x++) {
+      if (qr.getModule(x, y)) ctx.fillRect((x + 4) * scale, (y + 4) * scale, scale, scale);
+    }
+  }
+}
+
+const qrDialog = byId('qr-dialog');
+const qrImage = byId('qr-image');
+function showQr(scheme) {
+  if (!current) return;
+  for (const choice of qrDialog.querySelectorAll('[data-scheme]')) {
+    choice.setAttribute('aria-pressed', String(choice.dataset.scheme === scheme));
+  }
+  const error = byId('qr-error');
+  error.hidden = true;
+  try {
+    drawQr(qrImage, makeLink(current, false, scheme));
+    qrImage.setAttribute('aria-label', 'QR-код для ссылки ' + scheme + '://');
+  } catch (reason) {
+    qrImage.width = 0;
+    error.textContent = reason instanceof RangeError
+      ? 'Ссылка слишком длинная для одного QR-кода. Скопируйте её целиком.'
+      : 'Не удалось создать QR-код. Скопируйте ссылку.';
+    error.hidden = false;
+  }
+  qrImage.hidden = byId('qr-scan').hidden = byId('qr-note').hidden = !error.hidden;
+  if (!qrDialog.open) qrDialog.showModal();
+}
+
+document.querySelectorAll('button[data-scheme]').forEach(button => {
+  button.addEventListener('click', () => showQr(button.dataset.scheme));
+});
+qrDialog.addEventListener('close', () => {
+  if (!qrDialog.open) qrImage.width = 0;
+});
+byId('close-qr').addEventListener('click', () => qrDialog.close());
+const guide = byId('instructions');
+byId('guide').addEventListener('click', () => guide.showModal());
+byId('dismiss').addEventListener('click', () => guide.close());
+for (const dialog of [guide, qrDialog]) {
+  dialog.addEventListener('click', event => {
+    if (event.target !== dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+  });
+}
+window.addEventListener('pagehide', () => form.reset());
+syncForm();
+
+// Draw the empty-state illustration once, without images or network requests.
+for (let i = 0; i <= 36; i++) {
+  const t = i / 36;
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'M-10 ' + (114 + t * 52) +
+    ' C104 ' + (4 + t * 260) + ' 148 ' + (246 - t * 226) + ' 260 ' + (126 + t * 12) +
+    ' S418 ' + (247 - t * 278) + ' 530 ' + (91 + t * 56));
+  path.setAttribute('opacity', String(.12 + .48 * Math.pow(Math.cos(t * Math.PI), 2)));
+  byId('threads').append(path);
+}
+</script>
+<!-- Project Nayuki · QR Code generator v1.8.0 · https://github.com/nayuki/QR-Code-generator/releases/tag/v1.8.0 -->
+<script>
+/*
+ * QR Code generator library (compiled from TypeScript)
+ *
+ * Copyright (c) Project Nayuki. (MIT License)
+ * https://www.nayuki.io/page/qr-code-generator-library
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of
+ * this software and associated documentation files (the "Software"), to deal in
+ * the Software without restriction, including without limitation the rights to
+ * use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+ * the Software, and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ * - The above copyright notice and this permission notice shall be included in
+ *   all copies or substantial portions of the Software.
+ * - The Software is provided "as is", without warranty of any kind, express or
+ *   implied, including but not limited to the warranties of merchantability,
+ *   fitness for a particular purpose and noninfringement. In no event shall the
+ *   authors or copyright holders be liable for any claim, damages or other
+ *   liability, whether in an action of contract, tort or otherwise, arising from,
+ *   out of or in connection with the Software or the use or other dealings in the
+ *   Software.
+ */
+"use strict";
+var qrcodegen;
+(function (qrcodegen) {
+    /*---- QR Code symbol class ----*/
+    /*
+     * A QR Code symbol, which is a type of two-dimension barcode.
+     * Invented by Denso Wave and described in the ISO/IEC 18004 standard.
+     * Instances of this class represent an immutable square grid of dark and light cells.
+     * The class provides static factory functions to create a QR Code from text or binary data.
+     * The class covers the QR Code Model 2 specification, supporting all versions (sizes)
+     * from 1 to 40, all 4 error correction levels, and 4 character encoding modes.
+     *
+     * Ways to create a QR Code object:
+     * - High level: Take the payload data and call QrCode.encodeText() or QrCode.encodeBinary().
+     * - Mid level: Custom-make the list of segments and call QrCode.encodeSegments().
+     * - Low level: Custom-make the array of data codeword bytes (including
+     *   segment headers and final padding, excluding error correction codewords),
+     *   supply the appropriate version number, and call the QrCode() constructor.
+     * (Note that all ways require supplying the desired error correction level.)
+     */
+    class QrCode {
+        /*-- Constructor (low level) and fields --*/
+        // Creates a new QR Code with the given version number,
+        // error correction level, data codeword bytes, and mask number.
+        // This is a low-level API that most users should not use directly.
+        // A mid-level API is the encodeSegments() function.
+        constructor(
+        // The version number of this QR Code, which is between 1 and 40 (inclusive).
+        // This determines the size of this barcode.
+        version, 
+        // The error correction level used in this QR Code.
+        errorCorrectionLevel, dataCodewords, msk) {
+            this.version = version;
+            this.errorCorrectionLevel = errorCorrectionLevel;
+            // The modules of this QR Code (false = light, true = dark).
+            // Immutable after constructor finishes. Accessed through getModule().
+            this.modules = [];
+            // Indicates function modules that are not subjected to masking. Discarded when constructor finishes.
+            this.isFunction = [];
+            // Check scalar arguments
+            if (version < QrCode.MIN_VERSION || version > QrCode.MAX_VERSION)
+                throw new RangeError("Version value out of range");
+            if (msk < -1 || msk > 7)
+                throw new RangeError("Mask value out of range");
+            this.size = version * 4 + 17;
+            // Initialize both grids to be size*size arrays of Boolean false
+            let row = [];
+            for (let i = 0; i < this.size; i++)
+                row.push(false);
+            for (let i = 0; i < this.size; i++) {
+                this.modules.push(row.slice()); // Initially all light
+                this.isFunction.push(row.slice());
+            }
+            // Compute ECC, draw modules
+            this.drawFunctionPatterns();
+            const allCodewords = this.addEccAndInterleave(dataCodewords);
+            this.drawCodewords(allCodewords);
+            // Do masking
+            if (msk == -1) { // Automatically choose best mask
+                let minPenalty = 1000000000;
+                for (let i = 0; i < 8; i++) {
+                    this.applyMask(i);
+                    this.drawFormatBits(i);
+                    const penalty = this.getPenaltyScore();
+                    if (penalty < minPenalty) {
+                        msk = i;
+                        minPenalty = penalty;
+                    }
+                    this.applyMask(i); // Undoes the mask due to XOR
+                }
+            }
+            assert(0 <= msk && msk <= 7);
+            this.mask = msk;
+            this.applyMask(msk); // Apply the final choice of mask
+            this.drawFormatBits(msk); // Overwrite old format bits
+            this.isFunction = [];
+        }
+        /*-- Static factory functions (high level) --*/
+        // Returns a QR Code representing the given Unicode text string at the given error correction level.
+        // As a conservative upper bound, this function is guaranteed to succeed for strings that have 738 or fewer
+        // Unicode code points (not UTF-16 code units) if the low error correction level is used. The smallest possible
+        // QR Code version is automatically chosen for the output. The ECC level of the result may be higher than the
+        // ecl argument if it can be done without increasing the version.
+        static encodeText(text, ecl) {
+            const segs = qrcodegen.QrSegment.makeSegments(text);
+            return QrCode.encodeSegments(segs, ecl);
+        }
+        // Returns a QR Code representing the given binary data at the given error correction level.
+        // This function always encodes using the binary segment mode, not any text mode. The maximum number of
+        // bytes allowed is 2953. The smallest possible QR Code version is automatically chosen for the output.
+        // The ECC level of the result may be higher than the ecl argument if it can be done without increasing the version.
+        static encodeBinary(data, ecl) {
+            const seg = qrcodegen.QrSegment.makeBytes(data);
+            return QrCode.encodeSegments([seg], ecl);
+        }
+        /*-- Static factory functions (mid level) --*/
+        // Returns a QR Code representing the given segments with the given encoding parameters.
+        // The smallest possible QR Code version within the given range is automatically
+        // chosen for the output. Iff boostEcl is true, then the ECC level of the result
+        // may be higher than the ecl argument if it can be done without increasing the
+        // version. The mask number is either between 0 to 7 (inclusive) to force that
+        // mask, or -1 to automatically choose an appropriate mask (which may be slow).
+        // This function allows the user to create a custom sequence of segments that switches
+        // between modes (such as alphanumeric and byte) to encode text in less space.
+        // This is a mid-level API; the high-level API is encodeText() and encodeBinary().
+        static encodeSegments(segs, ecl, minVersion = 1, maxVersion = 40, mask = -1, boostEcl = true) {
+            if (!(QrCode.MIN_VERSION <= minVersion && minVersion <= maxVersion && maxVersion <= QrCode.MAX_VERSION)
+                || mask < -1 || mask > 7)
+                throw new RangeError("Invalid value");
+            // Find the minimal version number to use
+            let version;
+            let dataUsedBits;
+            for (version = minVersion;; version++) {
+                const dataCapacityBits = QrCode.getNumDataCodewords(version, ecl) * 8; // Number of data bits available
+                const usedBits = QrSegment.getTotalBits(segs, version);
+                if (usedBits <= dataCapacityBits) {
+                    dataUsedBits = usedBits;
+                    break; // This version number is found to be suitable
+                }
+                if (version >= maxVersion) // All versions in the range could not fit the given data
+                    throw new RangeError("Data too long");
+            }
+            // Increase the error correction level while the data still fits in the current version number
+            for (const newEcl of [QrCode.Ecc.MEDIUM, QrCode.Ecc.QUARTILE, QrCode.Ecc.HIGH]) { // From low to high
+                if (boostEcl && dataUsedBits <= QrCode.getNumDataCodewords(version, newEcl) * 8)
+                    ecl = newEcl;
+            }
+            // Concatenate all segments to create the data bit string
+            let bb = [];
+            for (const seg of segs) {
+                appendBits(seg.mode.modeBits, 4, bb);
+                appendBits(seg.numChars, seg.mode.numCharCountBits(version), bb);
+                for (const b of seg.getData())
+                    bb.push(b);
+            }
+            assert(bb.length == dataUsedBits);
+            // Add terminator and pad up to a byte if applicable
+            const dataCapacityBits = QrCode.getNumDataCodewords(version, ecl) * 8;
+            assert(bb.length <= dataCapacityBits);
+            appendBits(0, Math.min(4, dataCapacityBits - bb.length), bb);
+            appendBits(0, (8 - bb.length % 8) % 8, bb);
+            assert(bb.length % 8 == 0);
+            // Pad with alternating bytes until data capacity is reached
+            for (let padByte = 0xEC; bb.length < dataCapacityBits; padByte ^= 0xEC ^ 0x11)
+                appendBits(padByte, 8, bb);
+            // Pack bits into bytes in big endian
+            let dataCodewords = [];
+            while (dataCodewords.length * 8 < bb.length)
+                dataCodewords.push(0);
+            bb.forEach((b, i) => dataCodewords[i >>> 3] |= b << (7 - (i & 7)));
+            // Create the QR Code object
+            return new QrCode(version, ecl, dataCodewords, mask);
+        }
+        /*-- Accessor methods --*/
+        // Returns the color of the module (pixel) at the given coordinates, which is false
+        // for light or true for dark. The top left corner has the coordinates (x=0, y=0).
+        // If the given coordinates are out of bounds, then false (light) is returned.
+        getModule(x, y) {
+            return 0 <= x && x < this.size && 0 <= y && y < this.size && this.modules[y][x];
+        }
+        /*-- Private helper methods for constructor: Drawing function modules --*/
+        // Reads this object's version field, and draws and marks all function modules.
+        drawFunctionPatterns() {
+            // Draw horizontal and vertical timing patterns
+            for (let i = 0; i < this.size; i++) {
+                this.setFunctionModule(6, i, i % 2 == 0);
+                this.setFunctionModule(i, 6, i % 2 == 0);
+            }
+            // Draw 3 finder patterns (all corners except bottom right; overwrites some timing modules)
+            this.drawFinderPattern(3, 3);
+            this.drawFinderPattern(this.size - 4, 3);
+            this.drawFinderPattern(3, this.size - 4);
+            // Draw numerous alignment patterns
+            const alignPatPos = this.getAlignmentPatternPositions();
+            const numAlign = alignPatPos.length;
+            for (let i = 0; i < numAlign; i++) {
+                for (let j = 0; j < numAlign; j++) {
+                    // Don't draw on the three finder corners
+                    if (!(i == 0 && j == 0 || i == 0 && j == numAlign - 1 || i == numAlign - 1 && j == 0))
+                        this.drawAlignmentPattern(alignPatPos[i], alignPatPos[j]);
+                }
+            }
+            // Draw configuration data
+            this.drawFormatBits(0); // Dummy mask value; overwritten later in the constructor
+            this.drawVersion();
+        }
+        // Draws two copies of the format bits (with its own error correction code)
+        // based on the given mask and this object's error correction level field.
+        drawFormatBits(mask) {
+            // Calculate error correction code and pack bits
+            const data = this.errorCorrectionLevel.formatBits << 3 | mask; // errCorrLvl is uint2, mask is uint3
+            let rem = data;
+            for (let i = 0; i < 10; i++)
+                rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+            const bits = (data << 10 | rem) ^ 0x5412; // uint15
+            assert(bits >>> 15 == 0);
+            // Draw first copy
+            for (let i = 0; i <= 5; i++)
+                this.setFunctionModule(8, i, getBit(bits, i));
+            this.setFunctionModule(8, 7, getBit(bits, 6));
+            this.setFunctionModule(8, 8, getBit(bits, 7));
+            this.setFunctionModule(7, 8, getBit(bits, 8));
+            for (let i = 9; i < 15; i++)
+                this.setFunctionModule(14 - i, 8, getBit(bits, i));
+            // Draw second copy
+            for (let i = 0; i < 8; i++)
+                this.setFunctionModule(this.size - 1 - i, 8, getBit(bits, i));
+            for (let i = 8; i < 15; i++)
+                this.setFunctionModule(8, this.size - 15 + i, getBit(bits, i));
+            this.setFunctionModule(8, this.size - 8, true); // Always dark
+        }
+        // Draws two copies of the version bits (with its own error correction code),
+        // based on this object's version field, iff 7 <= version <= 40.
+        drawVersion() {
+            if (this.version < 7)
+                return;
+            // Calculate error correction code and pack bits
+            let rem = this.version; // version is uint6, in the range [7, 40]
+            for (let i = 0; i < 12; i++)
+                rem = (rem << 1) ^ ((rem >>> 11) * 0x1F25);
+            const bits = this.version << 12 | rem; // uint18
+            assert(bits >>> 18 == 0);
+            // Draw two copies
+            for (let i = 0; i < 18; i++) {
+                const color = getBit(bits, i);
+                const a = this.size - 11 + i % 3;
+                const b = Math.floor(i / 3);
+                this.setFunctionModule(a, b, color);
+                this.setFunctionModule(b, a, color);
+            }
+        }
+        // Draws a 9*9 finder pattern including the border separator,
+        // with the center module at (x, y). Modules can be out of bounds.
+        drawFinderPattern(x, y) {
+            for (let dy = -4; dy <= 4; dy++) {
+                for (let dx = -4; dx <= 4; dx++) {
+                    const dist = Math.max(Math.abs(dx), Math.abs(dy)); // Chebyshev/infinity norm
+                    const xx = x + dx;
+                    const yy = y + dy;
+                    if (0 <= xx && xx < this.size && 0 <= yy && yy < this.size)
+                        this.setFunctionModule(xx, yy, dist != 2 && dist != 4);
+                }
+            }
+        }
+        // Draws a 5*5 alignment pattern, with the center module
+        // at (x, y). All modules must be in bounds.
+        drawAlignmentPattern(x, y) {
+            for (let dy = -2; dy <= 2; dy++) {
+                for (let dx = -2; dx <= 2; dx++)
+                    this.setFunctionModule(x + dx, y + dy, Math.max(Math.abs(dx), Math.abs(dy)) != 1);
+            }
+        }
+        // Sets the color of a module and marks it as a function module.
+        // Only used by the constructor. Coordinates must be in bounds.
+        setFunctionModule(x, y, isDark) {
+            this.modules[y][x] = isDark;
+            this.isFunction[y][x] = true;
+        }
+        /*-- Private helper methods for constructor: Codewords and masking --*/
+        // Returns a new byte string representing the given data with the appropriate error correction
+        // codewords appended to it, based on this object's version and error correction level.
+        addEccAndInterleave(data) {
+            const ver = this.version;
+            const ecl = this.errorCorrectionLevel;
+            if (data.length != QrCode.getNumDataCodewords(ver, ecl))
+                throw new RangeError("Invalid argument");
+            // Calculate parameter numbers
+            const numBlocks = QrCode.NUM_ERROR_CORRECTION_BLOCKS[ecl.ordinal][ver];
+            const blockEccLen = QrCode.ECC_CODEWORDS_PER_BLOCK[ecl.ordinal][ver];
+            const rawCodewords = Math.floor(QrCode.getNumRawDataModules(ver) / 8);
+            const numShortBlocks = numBlocks - rawCodewords % numBlocks;
+            const shortBlockLen = Math.floor(rawCodewords / numBlocks);
+            // Split data into blocks and append ECC to each block
+            let blocks = [];
+            const rsDiv = QrCode.reedSolomonComputeDivisor(blockEccLen);
+            for (let i = 0, k = 0; i < numBlocks; i++) {
+                let dat = data.slice(k, k + shortBlockLen - blockEccLen + (i < numShortBlocks ? 0 : 1));
+                k += dat.length;
+                const ecc = QrCode.reedSolomonComputeRemainder(dat, rsDiv);
+                if (i < numShortBlocks)
+                    dat.push(0);
+                blocks.push(dat.concat(ecc));
+            }
+            // Interleave (not concatenate) the bytes from every block into a single sequence
+            let result = [];
+            for (let i = 0; i < blocks[0].length; i++) {
+                blocks.forEach((block, j) => {
+                    // Skip the padding byte in short blocks
+                    if (i != shortBlockLen - blockEccLen || j >= numShortBlocks)
+                        result.push(block[i]);
+                });
+            }
+            assert(result.length == rawCodewords);
+            return result;
+        }
+        // Draws the given sequence of 8-bit codewords (data and error correction) onto the entire
+        // data area of this QR Code. Function modules need to be marked off before this is called.
+        drawCodewords(data) {
+            if (data.length != Math.floor(QrCode.getNumRawDataModules(this.version) / 8))
+                throw new RangeError("Invalid argument");
+            let i = 0; // Bit index into the data
+            // Do the funny zigzag scan
+            for (let right = this.size - 1; right >= 1; right -= 2) { // Index of right column in each column pair
+                if (right == 6)
+                    right = 5;
+                for (let vert = 0; vert < this.size; vert++) { // Vertical counter
+                    for (let j = 0; j < 2; j++) {
+                        const x = right - j; // Actual x coordinate
+                        const upward = ((right + 1) & 2) == 0;
+                        const y = upward ? this.size - 1 - vert : vert; // Actual y coordinate
+                        if (!this.isFunction[y][x] && i < data.length * 8) {
+                            this.modules[y][x] = getBit(data[i >>> 3], 7 - (i & 7));
+                            i++;
+                        }
+                        // If this QR Code has any remainder bits (0 to 7), they were assigned as
+                        // 0/false/light by the constructor and are left unchanged by this method
+                    }
+                }
+            }
+            assert(i == data.length * 8);
+        }
+        // XORs the codeword modules in this QR Code with the given mask pattern.
+        // The function modules must be marked and the codeword bits must be drawn
+        // before masking. Due to the arithmetic of XOR, calling applyMask() with
+        // the same mask value a second time will undo the mask. A final well-formed
+        // QR Code needs exactly one (not zero, two, etc.) mask applied.
+        applyMask(mask) {
+            if (mask < 0 || mask > 7)
+                throw new RangeError("Mask value out of range");
+            for (let y = 0; y < this.size; y++) {
+                for (let x = 0; x < this.size; x++) {
+                    let invert;
+                    switch (mask) {
+                        case 0:
+                            invert = (x + y) % 2 == 0;
+                            break;
+                        case 1:
+                            invert = y % 2 == 0;
+                            break;
+                        case 2:
+                            invert = x % 3 == 0;
+                            break;
+                        case 3:
+                            invert = (x + y) % 3 == 0;
+                            break;
+                        case 4:
+                            invert = (Math.floor(x / 3) + Math.floor(y / 2)) % 2 == 0;
+                            break;
+                        case 5:
+                            invert = x * y % 2 + x * y % 3 == 0;
+                            break;
+                        case 6:
+                            invert = (x * y % 2 + x * y % 3) % 2 == 0;
+                            break;
+                        case 7:
+                            invert = ((x + y) % 2 + x * y % 3) % 2 == 0;
+                            break;
+                        default: throw new Error("Unreachable");
+                    }
+                    if (!this.isFunction[y][x] && invert)
+                        this.modules[y][x] = !this.modules[y][x];
+                }
+            }
+        }
+        // Calculates and returns the penalty score based on state of this QR Code's current modules.
+        // This is used by the automatic mask choice algorithm to find the mask pattern that yields the lowest score.
+        getPenaltyScore() {
+            let result = 0;
+            // Adjacent modules in row having same color, and finder-like patterns
+            for (let y = 0; y < this.size; y++) {
+                let runColor = false;
+                let runX = 0;
+                let runHistory = [0, 0, 0, 0, 0, 0, 0];
+                for (let x = 0; x < this.size; x++) {
+                    if (this.modules[y][x] == runColor) {
+                        runX++;
+                        if (runX == 5)
+                            result += QrCode.PENALTY_N1;
+                        else if (runX > 5)
+                            result++;
+                    }
+                    else {
+                        this.finderPenaltyAddHistory(runX, runHistory);
+                        if (!runColor)
+                            result += this.finderPenaltyCountPatterns(runHistory) * QrCode.PENALTY_N3;
+                        runColor = this.modules[y][x];
+                        runX = 1;
+                    }
+                }
+                result += this.finderPenaltyTerminateAndCount(runColor, runX, runHistory) * QrCode.PENALTY_N3;
+            }
+            // Adjacent modules in column having same color, and finder-like patterns
+            for (let x = 0; x < this.size; x++) {
+                let runColor = false;
+                let runY = 0;
+                let runHistory = [0, 0, 0, 0, 0, 0, 0];
+                for (let y = 0; y < this.size; y++) {
+                    if (this.modules[y][x] == runColor) {
+                        runY++;
+                        if (runY == 5)
+                            result += QrCode.PENALTY_N1;
+                        else if (runY > 5)
+                            result++;
+                    }
+                    else {
+                        this.finderPenaltyAddHistory(runY, runHistory);
+                        if (!runColor)
+                            result += this.finderPenaltyCountPatterns(runHistory) * QrCode.PENALTY_N3;
+                        runColor = this.modules[y][x];
+                        runY = 1;
+                    }
+                }
+                result += this.finderPenaltyTerminateAndCount(runColor, runY, runHistory) * QrCode.PENALTY_N3;
+            }
+            // 2*2 blocks of modules having same color
+            for (let y = 0; y < this.size - 1; y++) {
+                for (let x = 0; x < this.size - 1; x++) {
+                    const color = this.modules[y][x];
+                    if (color == this.modules[y][x + 1] &&
+                        color == this.modules[y + 1][x] &&
+                        color == this.modules[y + 1][x + 1])
+                        result += QrCode.PENALTY_N2;
+                }
+            }
+            // Balance of dark and light modules
+            let dark = 0;
+            for (const row of this.modules)
+                dark = row.reduce((sum, color) => sum + (color ? 1 : 0), dark);
+            const total = this.size * this.size; // Note that size is odd, so dark/total != 1/2
+            // Compute the smallest integer k >= 0 such that (45-5k)% <= dark/total <= (55+5k)%
+            const k = Math.ceil(Math.abs(dark * 20 - total * 10) / total) - 1;
+            assert(0 <= k && k <= 9);
+            result += k * QrCode.PENALTY_N4;
+            assert(0 <= result && result <= 2568888); // Non-tight upper bound based on default values of PENALTY_N1, ..., N4
+            return result;
+        }
+        /*-- Private helper functions --*/
+        // Returns an ascending list of positions of alignment patterns for this version number.
+        // Each position is in the range [0,177), and are used on both the x and y axes.
+        // This could be implemented as lookup table of 40 variable-length lists of integers.
+        getAlignmentPatternPositions() {
+            if (this.version == 1)
+                return [];
+            else {
+                const numAlign = Math.floor(this.version / 7) + 2;
+                const step = (this.version == 32) ? 26 :
+                    Math.ceil((this.version * 4 + 4) / (numAlign * 2 - 2)) * 2;
+                let result = [6];
+                for (let pos = this.size - 7; result.length < numAlign; pos -= step)
+                    result.splice(1, 0, pos);
+                return result;
+            }
+        }
+        // Returns the number of data bits that can be stored in a QR Code of the given version number, after
+        // all function modules are excluded. This includes remainder bits, so it might not be a multiple of 8.
+        // The result is in the range [208, 29648]. This could be implemented as a 40-entry lookup table.
+        static getNumRawDataModules(ver) {
+            if (ver < QrCode.MIN_VERSION || ver > QrCode.MAX_VERSION)
+                throw new RangeError("Version number out of range");
+            let result = (16 * ver + 128) * ver + 64;
+            if (ver >= 2) {
+                const numAlign = Math.floor(ver / 7) + 2;
+                result -= (25 * numAlign - 10) * numAlign - 55;
+                if (ver >= 7)
+                    result -= 36;
+            }
+            assert(208 <= result && result <= 29648);
+            return result;
+        }
+        // Returns the number of 8-bit data (i.e. not error correction) codewords contained in any
+        // QR Code of the given version number and error correction level, with remainder bits discarded.
+        // This stateless pure function could be implemented as a (40*4)-cell lookup table.
+        static getNumDataCodewords(ver, ecl) {
+            return Math.floor(QrCode.getNumRawDataModules(ver) / 8) -
+                QrCode.ECC_CODEWORDS_PER_BLOCK[ecl.ordinal][ver] *
+                    QrCode.NUM_ERROR_CORRECTION_BLOCKS[ecl.ordinal][ver];
+        }
+        // Returns a Reed-Solomon ECC generator polynomial for the given degree. This could be
+        // implemented as a lookup table over all possible parameter values, instead of as an algorithm.
+        static reedSolomonComputeDivisor(degree) {
+            if (degree < 1 || degree > 255)
+                throw new RangeError("Degree out of range");
+            // Polynomial coefficients are stored from highest to lowest power, excluding the leading term which is always 1.
+            // For example the polynomial x^3 + 255x^2 + 8x + 93 is stored as the uint8 array [255, 8, 93].
+            let result = [];
+            for (let i = 0; i < degree - 1; i++)
+                result.push(0);
+            result.push(1); // Start off with the monomial x^0
+            // Compute the product polynomial (x - r^0) * (x - r^1) * (x - r^2) * ... * (x - r^{degree-1}),
+            // and drop the highest monomial term which is always 1x^degree.
+            // Note that r = 0x02, which is a generator element of this field GF(2^8/0x11D).
+            let root = 1;
+            for (let i = 0; i < degree; i++) {
+                // Multiply the current product by (x - r^i)
+                for (let j = 0; j < result.length; j++) {
+                    result[j] = QrCode.reedSolomonMultiply(result[j], root);
+                    if (j + 1 < result.length)
+                        result[j] ^= result[j + 1];
+                }
+                root = QrCode.reedSolomonMultiply(root, 0x02);
+            }
+            return result;
+        }
+        // Returns the Reed-Solomon error correction codeword for the given data and divisor polynomials.
+        static reedSolomonComputeRemainder(data, divisor) {
+            let result = divisor.map(_ => 0);
+            for (const b of data) { // Polynomial division
+                const factor = b ^ result.shift();
+                result.push(0);
+                divisor.forEach((coef, i) => result[i] ^= QrCode.reedSolomonMultiply(coef, factor));
+            }
+            return result;
+        }
+        // Returns the product of the two given field elements modulo GF(2^8/0x11D). The arguments and result
+        // are unsigned 8-bit integers. This could be implemented as a lookup table of 256*256 entries of uint8.
+        static reedSolomonMultiply(x, y) {
+            if (x >>> 8 != 0 || y >>> 8 != 0)
+                throw new RangeError("Byte out of range");
+            // Russian peasant multiplication
+            let z = 0;
+            for (let i = 7; i >= 0; i--) {
+                z = (z << 1) ^ ((z >>> 7) * 0x11D);
+                z ^= ((y >>> i) & 1) * x;
+            }
+            assert(z >>> 8 == 0);
+            return z;
+        }
+        // Can only be called immediately after a light run is added, and
+        // returns either 0, 1, or 2. A helper function for getPenaltyScore().
+        finderPenaltyCountPatterns(runHistory) {
+            const n = runHistory[1];
+            assert(n <= this.size * 3);
+            const core = n > 0 && runHistory[2] == n && runHistory[3] == n * 3 && runHistory[4] == n && runHistory[5] == n;
+            return (core && runHistory[0] >= n * 4 && runHistory[6] >= n ? 1 : 0)
+                + (core && runHistory[6] >= n * 4 && runHistory[0] >= n ? 1 : 0);
+        }
+        // Must be called at the end of a line (row or column) of modules. A helper function for getPenaltyScore().
+        finderPenaltyTerminateAndCount(currentRunColor, currentRunLength, runHistory) {
+            if (currentRunColor) { // Terminate dark run
+                this.finderPenaltyAddHistory(currentRunLength, runHistory);
+                currentRunLength = 0;
+            }
+            currentRunLength += this.size; // Add light border to final run
+            this.finderPenaltyAddHistory(currentRunLength, runHistory);
+            return this.finderPenaltyCountPatterns(runHistory);
+        }
+        // Pushes the given value to the front and drops the last value. A helper function for getPenaltyScore().
+        finderPenaltyAddHistory(currentRunLength, runHistory) {
+            if (runHistory[0] == 0)
+                currentRunLength += this.size; // Add light border to initial run
+            runHistory.pop();
+            runHistory.unshift(currentRunLength);
+        }
+    }
+    /*-- Constants and tables --*/
+    // The minimum version number supported in the QR Code Model 2 standard.
+    QrCode.MIN_VERSION = 1;
+    // The maximum version number supported in the QR Code Model 2 standard.
+    QrCode.MAX_VERSION = 40;
+    // For use in getPenaltyScore(), when evaluating which mask is best.
+    QrCode.PENALTY_N1 = 3;
+    QrCode.PENALTY_N2 = 3;
+    QrCode.PENALTY_N3 = 40;
+    QrCode.PENALTY_N4 = 10;
+    QrCode.ECC_CODEWORDS_PER_BLOCK = [
+        // Version: (note that index 0 is for padding, and is set to an illegal value)
+        //0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40    Error correction level
+        [-1, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+        [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28],
+        [-1, 13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30, 28, 30, 30, 30, 30, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+        [-1, 17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28, 30, 24, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30], // High
+    ];
+    QrCode.NUM_ERROR_CORRECTION_BLOCKS = [
+        // Version: (note that index 0 is for padding, and is set to an illegal value)
+        //0, 1, 2, 3, 4, 5, 6, 7, 8, 9,10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40    Error correction level
+        [-1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25],
+        [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49],
+        [-1, 1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29, 34, 34, 35, 38, 40, 43, 45, 48, 51, 53, 56, 59, 62, 65, 68],
+        [-1, 1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25, 25, 34, 30, 32, 35, 37, 40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 70, 74, 77, 81], // High
+    ];
+    qrcodegen.QrCode = QrCode;
+    // Appends the given number of low-order bits of the given value
+    // to the given buffer. Requires 0 <= len <= 31 and 0 <= val < 2^len.
+    function appendBits(val, len, bb) {
+        if (len < 0 || len > 31 || val >>> len != 0)
+            throw new RangeError("Value out of range");
+        for (let i = len - 1; i >= 0; i--) // Append bit by bit
+            bb.push((val >>> i) & 1);
+    }
+    // Returns true iff the i'th bit of x is set to 1.
+    function getBit(x, i) {
+        return ((x >>> i) & 1) != 0;
+    }
+    // Throws an exception if the given condition is false.
+    function assert(cond) {
+        if (!cond)
+            throw new Error("Assertion error");
+    }
+    /*---- Data segment class ----*/
+    /*
+     * A segment of character/binary/control data in a QR Code symbol.
+     * Instances of this class are immutable.
+     * The mid-level way to create a segment is to take the payload data
+     * and call a static factory function such as QrSegment.makeNumeric().
+     * The low-level way to create a segment is to custom-make the bit buffer
+     * and call the QrSegment() constructor with appropriate values.
+     * This segment class imposes no length restrictions, but QR Codes have restrictions.
+     * Even in the most favorable conditions, a QR Code can only hold 7089 characters of data.
+     * Any segment longer than this is meaningless for the purpose of generating QR Codes.
+     */
+    class QrSegment {
+        /*-- Constructor (low level) and fields --*/
+        // Creates a new QR Code segment with the given attributes and data.
+        // The character count (numChars) must agree with the mode and the bit buffer length,
+        // but the constraint isn't checked. The given bit buffer is cloned and stored.
+        constructor(
+        // The mode indicator of this segment.
+        mode, 
+        // The length of this segment's unencoded data. Measured in characters for
+        // numeric/alphanumeric/kanji mode, bytes for byte mode, and 0 for ECI mode.
+        // Always zero or positive. Not the same as the data's bit length.
+        numChars, 
+        // The data bits of this segment. Accessed through getData().
+        bitData) {
+            this.mode = mode;
+            this.numChars = numChars;
+            this.bitData = bitData;
+            if (numChars < 0)
+                throw new RangeError("Invalid argument");
+            this.bitData = bitData.slice(); // Make defensive copy
+        }
+        /*-- Static factory functions (mid level) --*/
+        // Returns a segment representing the given binary data encoded in
+        // byte mode. All input byte arrays are acceptable. Any text string
+        // can be converted to UTF-8 bytes and encoded as a byte mode segment.
+        static makeBytes(data) {
+            let bb = [];
+            for (const b of data)
+                appendBits(b, 8, bb);
+            return new QrSegment(QrSegment.Mode.BYTE, data.length, bb);
+        }
+        // Returns a segment representing the given string of decimal digits encoded in numeric mode.
+        static makeNumeric(digits) {
+            if (!QrSegment.isNumeric(digits))
+                throw new RangeError("String contains non-numeric characters");
+            let bb = [];
+            for (let i = 0; i < digits.length;) { // Consume up to 3 digits per iteration
+                const n = Math.min(digits.length - i, 3);
+                appendBits(parseInt(digits.substr(i, n), 10), n * 3 + 1, bb);
+                i += n;
+            }
+            return new QrSegment(QrSegment.Mode.NUMERIC, digits.length, bb);
+        }
+        // Returns a segment representing the given text string encoded in alphanumeric mode.
+        // The characters allowed are: 0 to 9, A to Z (uppercase only), space,
+        // dollar, percent, asterisk, plus, hyphen, period, slash, colon.
+        static makeAlphanumeric(text) {
+            if (!QrSegment.isAlphanumeric(text))
+                throw new RangeError("String contains unencodable characters in alphanumeric mode");
+            let bb = [];
+            let i;
+            for (i = 0; i + 2 <= text.length; i += 2) { // Process groups of 2
+                let temp = QrSegment.ALPHANUMERIC_CHARSET.indexOf(text.charAt(i)) * 45;
+                temp += QrSegment.ALPHANUMERIC_CHARSET.indexOf(text.charAt(i + 1));
+                appendBits(temp, 11, bb);
+            }
+            if (i < text.length) // 1 character remaining
+                appendBits(QrSegment.ALPHANUMERIC_CHARSET.indexOf(text.charAt(i)), 6, bb);
+            return new QrSegment(QrSegment.Mode.ALPHANUMERIC, text.length, bb);
+        }
+        // Returns a new mutable list of zero or more segments to represent the given Unicode text string.
+        // The result may use various segment modes and switch modes to optimize the length of the bit stream.
+        static makeSegments(text) {
+            // Select the most efficient segment encoding automatically
+            if (text == "")
+                return [];
+            else if (QrSegment.isNumeric(text))
+                return [QrSegment.makeNumeric(text)];
+            else if (QrSegment.isAlphanumeric(text))
+                return [QrSegment.makeAlphanumeric(text)];
+            else
+                return [QrSegment.makeBytes(QrSegment.toUtf8ByteArray(text))];
+        }
+        // Returns a segment representing an Extended Channel Interpretation
+        // (ECI) designator with the given assignment value.
+        static makeEci(assignVal) {
+            let bb = [];
+            if (assignVal < 0)
+                throw new RangeError("ECI assignment value out of range");
+            else if (assignVal < (1 << 7))
+                appendBits(assignVal, 8, bb);
+            else if (assignVal < (1 << 14)) {
+                appendBits(0b10, 2, bb);
+                appendBits(assignVal, 14, bb);
+            }
+            else if (assignVal < 1000000) {
+                appendBits(0b110, 3, bb);
+                appendBits(assignVal, 21, bb);
+            }
+            else
+                throw new RangeError("ECI assignment value out of range");
+            return new QrSegment(QrSegment.Mode.ECI, 0, bb);
+        }
+        // Tests whether the given string can be encoded as a segment in numeric mode.
+        // A string is encodable iff each character is in the range 0 to 9.
+        static isNumeric(text) {
+            return QrSegment.NUMERIC_REGEX.test(text);
+        }
+        // Tests whether the given string can be encoded as a segment in alphanumeric mode.
+        // A string is encodable iff each character is in the following set: 0 to 9, A to Z
+        // (uppercase only), space, dollar, percent, asterisk, plus, hyphen, period, slash, colon.
+        static isAlphanumeric(text) {
+            return QrSegment.ALPHANUMERIC_REGEX.test(text);
+        }
+        /*-- Methods --*/
+        // Returns a new copy of the data bits of this segment.
+        getData() {
+            return this.bitData.slice(); // Make defensive copy
+        }
+        // (Package-private) Calculates and returns the number of bits needed to encode the given segments at
+        // the given version. The result is infinity if a segment has too many characters to fit its length field.
+        static getTotalBits(segs, version) {
+            let result = 0;
+            for (const seg of segs) {
+                const ccbits = seg.mode.numCharCountBits(version);
+                if (seg.numChars >= (1 << ccbits))
+                    return Infinity; // The segment's length doesn't fit the field's bit width
+                result += 4 + ccbits + seg.bitData.length;
+            }
+            return result;
+        }
+        // Returns a new array of bytes representing the given string encoded in UTF-8.
+        static toUtf8ByteArray(str) {
+            str = encodeURI(str);
+            let result = [];
+            for (let i = 0; i < str.length; i++) {
+                if (str.charAt(i) != "%")
+                    result.push(str.charCodeAt(i));
+                else {
+                    result.push(parseInt(str.substr(i + 1, 2), 16));
+                    i += 2;
+                }
+            }
+            return result;
+        }
+    }
+    /*-- Constants --*/
+    // Describes precisely all strings that are encodable in numeric mode.
+    QrSegment.NUMERIC_REGEX = /^[0-9]*$/;
+    // Describes precisely all strings that are encodable in alphanumeric mode.
+    QrSegment.ALPHANUMERIC_REGEX = /^[A-Z0-9 $%*+.\/:-]*$/;
+    // The set of all legal characters in alphanumeric mode,
+    // where each character value maps to the index in the string.
+    QrSegment.ALPHANUMERIC_CHARSET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
+    qrcodegen.QrSegment = QrSegment;
+})(qrcodegen || (qrcodegen = {}));
+/*---- Public helper enumeration ----*/
+(function (qrcodegen) {
+    var QrCode;
+    (function (QrCode) {
+        /*
+         * The error correction level in a QR Code symbol. Immutable.
+         */
+        class Ecc {
+            /*-- Constructor and fields --*/
+            constructor(
+            // In the range 0 to 3 (unsigned 2-bit integer).
+            ordinal, 
+            // (Package-private) In the range 0 to 3 (unsigned 2-bit integer).
+            formatBits) {
+                this.ordinal = ordinal;
+                this.formatBits = formatBits;
+            }
+        }
+        /*-- Constants --*/
+        Ecc.LOW = new Ecc(0, 1); // The QR Code can tolerate about  7% erroneous codewords
+        Ecc.MEDIUM = new Ecc(1, 0); // The QR Code can tolerate about 15% erroneous codewords
+        Ecc.QUARTILE = new Ecc(2, 3); // The QR Code can tolerate about 25% erroneous codewords
+        Ecc.HIGH = new Ecc(3, 2); // The QR Code can tolerate about 30% erroneous codewords
+        QrCode.Ecc = Ecc;
+    })(QrCode = qrcodegen.QrCode || (qrcodegen.QrCode = {}));
+})(qrcodegen || (qrcodegen = {}));
+/*---- Public helper enumeration ----*/
+(function (qrcodegen) {
+    var QrSegment;
+    (function (QrSegment) {
+        /*
+         * Describes how a segment's data bits are interpreted. Immutable.
+         */
+        class Mode {
+            /*-- Constructor and fields --*/
+            constructor(
+            // The mode indicator bits, which is a uint4 value (range 0 to 15).
+            modeBits, 
+            // Number of character count bits for three different version ranges.
+            numBitsCharCount) {
+                this.modeBits = modeBits;
+                this.numBitsCharCount = numBitsCharCount;
+            }
+            /*-- Method --*/
+            // (Package-private) Returns the bit width of the character count field for a segment in
+            // this mode in a QR Code at the given version number. The result is in the range [0, 16].
+            numCharCountBits(ver) {
+                return this.numBitsCharCount[Math.floor((ver + 7) / 17)];
+            }
+        }
+        /*-- Constants --*/
+        Mode.NUMERIC = new Mode(0x1, [10, 12, 14]);
+        Mode.ALPHANUMERIC = new Mode(0x2, [9, 11, 13]);
+        Mode.BYTE = new Mode(0x4, [8, 16, 16]);
+        Mode.KANJI = new Mode(0x8, [8, 10, 12]);
+        Mode.ECI = new Mode(0x7, [0, 0, 0]);
+        QrSegment.Mode = Mode;
+    })(QrSegment = qrcodegen.QrSegment || (qrcodegen.QrSegment = {}));
+})(qrcodegen || (qrcodegen = {}));
+</script>
+</body>
+</html>
