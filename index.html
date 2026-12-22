@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Hysteria2 Configurator</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%2311161c'/%3E%3Cpath fill='%2359edcb' d='M10 6h8L9 34H1zm21 0h8l-9 28h-8zM15 17h13l-3 6H12z'/%3E%3C/svg%3E">
 <style>
@@ -200,6 +200,10 @@
   .vps-entry dd { margin: 0; font-family: var(--mono); white-space: pre-wrap; min-width: 0 }
   .vps-entry .row { align-items: baseline; flex-wrap: wrap; gap: 4px }
   .vps-entry .quiet { font-family: -apple-system, system-ui, sans-serif; padding-block: 4px }
+  .vps-entry h4 { border-top: 1px solid var(--line); padding-top: 15px; margin: 12px 0 0; font-size: 13px; color: var(--muted) }
+  .vps-profile { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; font-size: 14px }
+  .vps-profile > div { flex: 1 1 150px; min-width: 0 }
+  .vps-profile button { color: var(--accent); background: #60eaca0d; padding: 9px 12px }
   @media (max-width: 930px) {
     .action { gap: 10px }
     .action .local { display: none }
@@ -579,7 +583,7 @@
     <button id="close-vps" type="button" class="icon-btn" aria-label="Закрыть список VPS"><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
   </div>
   <div class="vps-body">
-    <p class="hint">Выберите файл из папки проекта. Данные SSH доступны только до закрытия окна и не попадают в конфигурацию Hysteria2.</p>
+    <p id="vps-hint" class="hint">Для автоматической загрузки vps.json откройте start.command в папке проекта. При открытии HTML с диска можно выбрать файл вручную.</p>
     <input id="vps-input" type="file" accept=".json,application/json" autocomplete="off" hidden>
     <button id="choose-vps" class="outline" type="button">Выбрать vps.json</button>
     <p id="vps-status" class="hint" role="status"></p>
@@ -593,12 +597,23 @@
       "host": "vps.example.com",
       "port": 22,
       "username": "admin",
-      "password": "ваш пароль"
+      "password": "пароль SSH",
+      "profiles": [
+        {
+          "name": "Admin",
+          "server": "vpn.example.com",
+          "port": 443,
+          "auth": "Admin:пароль Hysteria2",
+          "mode": "bbr"
+        }
+      ]
     }
   ]
 }</pre>
+      <p class="hint">Для входа по SSH-ключу пропустите поле password у сервера. Сам ключ в JSON добавлять не нужно.</p>
+      <p class="hint">Добавьте в profiles по одной записи на подключение. В auth укажите пароль или логин:пароль. Для режима brutal задайте down и up в Мбит/с. При необходимости добавьте sni и пароль Salamander в secret.</p>
     </details>
-    <p class="hint">Пароли в JSON хранятся открытым текстом. Не публикуйте файл и не раздавайте папку проекта через веб-сервер.</p>
+    <p class="hint">Данные SSH не попадают в конфигурацию Hysteria2. Пароли в JSON хранятся открытым текстом. Не публикуйте файл или папку проекта.</p>
   </div>
 </dialog>
 <template id="vps-entry">
@@ -607,9 +622,17 @@
     <dl>
       <dt>SSH</dt><dd class="vps-address"></dd>
       <dt>Логин</dt><dd class="vps-user"></dd>
-      <dt>Пароль</dt><dd class="row"><span>••••••••</span><button type="button" class="quiet" aria-pressed="false">Показать</button></dd>
+      <dt class="vps-login-label">Пароль</dt><dd class="row vps-login"><span>••••••••</span><button type="button" class="quiet" aria-pressed="false">Показать</button></dd>
     </dl>
+    <h4>Профили Hysteria2</h4>
+    <div class="vps-profiles"></div>
   </article>
+</template>
+<template id="vps-profile">
+  <div class="vps-profile">
+    <div><strong></strong><p class="hint"></p></div>
+    <button class="outline" type="button">Применить</button>
+  </div>
 </template>
 <dialog class="panel" id="instructions" aria-labelledby="help-title">
   <div class="heading">
@@ -1022,65 +1045,146 @@ byId('close-qr').addEventListener('click', () => qrDialog.close());
 const guide = byId('instructions');
 byId('guide').addEventListener('click', () => guide.showModal());
 byId('dismiss').addEventListener('click', () => guide.close());
-// The local viewer only reads an explicitly selected file. Never fetch SSH credentials.
+// SSH credentials belong only to the local viewer.
 function parseServers(json) {
   const servers = JSON.parse(json).servers;
   if (!Array.isArray(servers)) throw new Error('Invalid server list');
-  return servers.map(({ name, host: address, port = 22, username, password }) => {
+  return servers.map(({ name, host: address, port = 22, username, password, profiles = [] }) => {
     if (typeof address !== 'string' || !host(address) ||
         !Number.isInteger(port) || port < 1 || port > 65535 ||
         typeof username !== 'string' || !username.trim() ||
-        typeof password !== 'string' || !password ||
+        (password != null && typeof password !== 'string') ||
         (name !== undefined && typeof name !== 'string')) throw new Error('Invalid server');
-    return { name: name?.trim() || address, address: host(address), port, username, password };
+    return { name: name?.trim() || address, address: host(address), port, username, password, profiles };
   });
 }
 
-function serverCard({ name, address, port, username, password }) {
+function applyProfile({ name, server, port = 443, auth, mode = 'bbr', down, up, sni = '', secret = '' }) {
+  vpsDialog.close();
+  setResult(null);
+  eyes.forEach(button => showFormPassword(button, false));
+  byId('server').value = server;
+  byId('port').value = port;
+  byId('auth').value = auth;
+  byId('profile').value = name;
+  byId('sni').value = sni;
+  byId('tls').checked = true;
+  byId('obfs').checked = Boolean(secret);
+  byId('secret').value = secret;
+  form.elements.namedItem('mode').value = mode;
+  byId('down').value = mode === 'brutal' ? down : '';
+  byId('up').value = mode === 'brutal' ? up : '';
+  syncForm();
+  form.requestSubmit();
+}
+
+function profileRow(profile, index) {
+  const { name, server, port = 443, auth, mode = 'bbr', sni = '', secret = '', down, up } = profile ?? {};
+  const row = byId('vps-profile').content.cloneNode(true);
+  const button = row.querySelector('button');
+  const hint = row.querySelector('p');
+  row.querySelector('strong').textContent = typeof name === 'string' && name.trim() || 'Профиль №' + (index + 1);
+  if (![name, server, auth, sni, secret].every(v => typeof v === 'string' && !invalidText.test(v)) ||
+      !name.trim() || !host(server) || !auth.trim() || (sni && !host(sni)) ||
+      !Number.isInteger(port) || port < 1 || port > 65535 ||
+      !['bbr', 'brutal'].includes(mode) ||
+      (mode === 'brutal' && ![down, up].every(v => Number.isInteger(v) && v > 0 && v <= 1e9))) {
+    hint.textContent = 'Проверьте параметры профиля в vps.json.';
+    button.remove();
+    return row;
+  }
+  const address = host(server);
+  hint.textContent = (address.includes(':') ? '[' + address + ']' : address) + ':' + port +
+    ' · ' + (mode === 'bbr' ? 'BBR' : 'Brutal') + (secret ? ' · Salamander' : '');
+  button.setAttribute('aria-label', 'Применить профиль ' + name);
+  button.addEventListener('click', () => applyProfile(profile));
+  return row;
+}
+
+function serverCard({ name, address, port, username, password, profiles }) {
   const card = byId('vps-entry').content.cloneNode(true);
   card.querySelector('h3').textContent = name;
   card.querySelector('.vps-address').textContent = (address.includes(':') ? '[' + address + ']' : address) + ':' + port;
   card.querySelector('.vps-user').textContent = username;
-  const value = card.querySelector('span');
-  const toggle = card.querySelector('button');
-  toggle.addEventListener('click', () => {
-    const show = toggle.getAttribute('aria-pressed') !== 'true';
-    toggle.setAttribute('aria-pressed', String(show));
-    toggle.textContent = show ? 'Скрыть' : 'Показать';
-    value.textContent = show ? password : '••••••••';
-  });
+  const login = card.querySelector('.vps-login');
+  if (!password) {
+    card.querySelector('.vps-login-label').textContent = 'Вход';
+    login.textContent = 'По SSH-ключу';
+  } else {
+    const value = login.querySelector('span');
+    const toggle = login.querySelector('button');
+    toggle.addEventListener('click', () => {
+      const show = toggle.getAttribute('aria-pressed') !== 'true';
+      toggle.setAttribute('aria-pressed', String(show));
+      toggle.textContent = show ? 'Скрыть' : 'Показать';
+      value.textContent = show ? password : '••••••••';
+    });
+  }
+  const list = card.querySelector('.vps-profiles');
+  if (Array.isArray(profiles) && profiles.length) {
+    list.append(...profiles.map(profileRow));
+  } else {
+    list.className = 'hint';
+    list.textContent = Array.isArray(profiles) ? 'Профили пока не добавлены.' : 'Проверьте список profiles в vps.json.';
+  }
   return card;
 }
 
 const vpsDialog = byId('vps-dialog');
-if (location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+const loopback = ['http:', 'https:'].includes(location.protocol) &&
+  ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+if (location.protocol === 'file:' || loopback) {
   const picker = byId('vps-input');
   const list = byId('vps-list');
   const status = byId('vps-status');
+  const choose = byId('choose-vps');
+  let reading;
+  if (loopback) {
+    byId('vps-hint').textContent = 'При каждом открытии этого окна список загружается из vps.json в папке проекта.';
+    choose.textContent = 'Обновить список';
+  }
   byId('open-vps').hidden = false;
-  byId('open-vps').addEventListener('click', () => vpsDialog.showModal());
+  byId('open-vps').addEventListener('click', () => {
+    vpsDialog.showModal();
+    if (loopback) loadServers();
+  });
   byId('close-vps').addEventListener('click', () => vpsDialog.close());
-  byId('choose-vps').addEventListener('click', () => picker.click());
-  picker.addEventListener('change', async () => {
+  choose.addEventListener('click', () => loopback ? loadServers() : picker.click());
+  picker.addEventListener('change', () => {
     const file = picker.files[0];
-    if (!file) return;
+    picker.value = '';
+    if (file) loadServers(file);
+  });
+  async function loadServers(file) {
+    reading?.abort();
+    reading = new AbortController();
+    const { signal } = reading;
     list.replaceChildren();
     status.textContent = 'Чтение файла…';
     try {
-      const contents = await file.text();
-      if (!vpsDialog.open || picker.files[0] !== file) return;
+      let contents;
+      if (file) {
+        contents = await file.text();
+      } else {
+        const response = await fetch('./vps.json', {
+          mode: 'same-origin', cache: 'no-store', credentials: 'omit', redirect: 'error',
+          headers: { 'X-VPS-Viewer': '1' }, signal
+        });
+        if (!response.ok) throw new Error('VPS file unavailable');
+        contents = await response.text();
+      }
+      if (signal.aborted || !vpsDialog.open) return;
       const servers = parseServers(contents);
       list.replaceChildren(...servers.map(serverCard));
       status.textContent = servers.length ? '' : 'Список пуст. Добавьте серверы по образцу ниже.';
     } catch {
-      if (vpsDialog.open && picker.files[0] === file) {
-        status.textContent = 'Не удалось прочитать список. Проверьте формат vps.json по образцу ниже.';
+      if (!signal.aborted && vpsDialog.open) {
+        status.textContent = 'Не удалось прочитать vps.json. Проверьте наличие файла в папке проекта и его формат.';
       }
-    } finally {
-      if (picker.files[0] === file) picker.value = '';
     }
-  });
+  }
   vpsDialog.addEventListener('close', () => {
+    reading?.abort();
     picker.value = '';
     list.replaceChildren();
     status.textContent = '';

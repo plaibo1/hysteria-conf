@@ -1,0 +1,4 @@
+interface:
+  display_name: "Hysteria2 на VPS"
+  short_description: "Проверка VPS, настройка Hysteria2 и импорт профилей"
+  default_prompt: "Используй $hysteria-vps для проверки указанного VPS и синхронизации его профилей с локальным конфигуратором."
