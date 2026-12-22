@@ -190,6 +190,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("list")
+    test = commands.add_parser("test", help="Проверить подключение через Hysteria2 без SSH")
+    target = test.add_mutually_exclusive_group(required=True)
+    target.add_argument("server", nargs="?", help="IP, имя VPS или домен")
+    target.add_argument("--all", action="store_true", help="Проверить все VPS")
+    test.add_argument("--profile", help="Точное имя профиля выбранного VPS")
+    test.add_argument("--speed", action="store_true", help="Скачать 10 МБ через каждый профиль")
+    test.add_argument("--client", type=Path, help="Путь к установленному официальному клиенту")
     for action in ("add", "inspect", "sync"):
         sub = commands.add_parser(action)
         sub.add_argument("ip")
@@ -199,7 +206,13 @@ def main():
             sub.add_argument("--key", action="store_true")
     args = parser.parse_args()
     original, db = read()
-    if args.action == "list":
+    if args.action == "test":
+        if args.all and args.profile is not None:
+            parser.error("--profile требует один конкретный VPS")
+        sys.dont_write_bytecode = True
+        import probe
+        sys.exit(probe.run(db["servers"], args))
+    elif args.action == "list":
         for s in db["servers"]:
             print(s["host"], s.get("name", ""), len(s.get("profiles", [])))
     elif args.action == "add":
@@ -220,6 +233,8 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except KeyboardInterrupt:
+        sys.exit(130)
     except (ValueError, KeyError, TypeError, IndexError, OSError, subprocess.TimeoutExpired,
             getpass.GetPassWarning):
         sys.exit("Проверьте доступ, адрес VPS и формат конфигурации. Секреты скрыты.")
